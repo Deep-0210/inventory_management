@@ -1,12 +1,31 @@
-import mongoose from "mongoose";
-import dotenv from 'dotenv'
+import mongoose from 'mongoose';
+import config from '../config';
+import { otpModel } from '../Models/otp.model';
+import { User } from '../Models/user.model';
 
-dotenv.config();
+let connection: Promise<void> | undefined;
 
-const DB_URL = `${process.env.Database_Connection}/inventory`;
+export function connectDb(): Promise<void> {
+    if (connection) return connection;
 
-export const connectDb = () => {
-    mongoose.connect(DB_URL, { autoIndex: true, serverSelectionTimeoutMS: 30000 })
-        .then(() => console.log(`Database connected by PID ${process.pid}`))
-        .catch((err) => console.error('Database connection error:', err));
+    connection = (async () => {
+        await mongoose.connect(config.DATABASE_URL, {
+            autoIndex: true,
+            serverSelectionTimeoutMS: 5_000,
+        });
+        await Promise.all([otpModel.init(), User.init()]);
+    })().catch((error: unknown) => {
+        connection = undefined;
+        throw error;
+    });
+
+    return connection;
+}
+
+export async function disconnectDb(): Promise<void> {
+    try {
+        await mongoose.disconnect();
+    } finally {
+        connection = undefined;
+    }
 }

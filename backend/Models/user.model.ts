@@ -1,37 +1,28 @@
-import mongoose, { Document, Schema } from "mongoose";
+import mongoose, { Schema, Types } from 'mongoose';
+import { USER_ROLES, UserRole } from '../types/user.types';
 
-interface UserRegister extends Document {
-    vendorRef: Schema.Types.ObjectId,
+interface UserRegister {
+    vendorRef: Types.ObjectId,
     email: string,
     firstName: string
     lastName: string
     country: string
     city: string
-    role: 'superVendor' | 'adminVendor' | 'vendor',
+    role: UserRole,
     password: string
 }
 
 const UserSchema = new mongoose.Schema<UserRegister>({
-    vendorRef: { type: Schema.Types.ObjectId, required: true, ref: "userData" },
-    email: { type: String, required: true },
+    vendorRef: { type: Schema.Types.ObjectId, required: true, ref: 'userData', index: true },
+    email: { type: String, required: true, unique: true },
     firstName: { type: String, required: true },
     lastName: { type: String, required: true },
     country: { type: String, required: true },
     city: { type: String, required: true },
-    role: { type: String, required: true, enum: ['superVendor', 'adminVendor', 'vendor'] },
+    role: { type: String, required: true, enum: USER_ROLES },
     password: { type: String, required: true }
 },
     { timestamps: true }
 );
 
-export const User = mongoose.model<UserRegister>('userData', UserSchema)
-
-// const checkIndexCreated = async () => {
-//     await userRegisterModel.collection.getIndexes().then((res) => {
-//         console.log(`Created Index for User model:`, res)
-//     }).catch((err) => {
-//         console.log("Something wrong in User Model Indexing", err)
-//     })
-// };
-
-// checkIndexCreated();
+export const User = mongoose.model<UserRegister>('userData', UserSchema);

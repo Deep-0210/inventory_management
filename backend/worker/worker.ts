@@ -1,21 +1,13 @@
-import { Worker } from "worker_threads"
+import { processEmailQueue } from '../SQS/sqs.config';
 
-const workerData = new Worker("../SQS/sqs.config", {
-    execArgv: ["-r", "ts-node/register"]
-});
+if (require.main === module) {
+    const controller = new AbortController();
+    process.once('SIGTERM', () => controller.abort());
+    process.once('SIGINT', () => controller.abort());
 
-workerData.on("online", () => {
-    console.log("Worker thread started...");
-})
-
-workerData.on("message", (msg) => {
-    console.log(`Deleted messages from SQS:${msg}`)
-})
-
-workerData.on("error", (err) => {
-    console.log(`Worker error:${err}`);
-})
-
-workerData.on("exit", (code) => {
-    console.log(`Worker exited with code ${code}`);
-});
+    void processEmailQueue(controller.signal).catch((error) => {
+        if (controller.signal.aborted) return;
+        console.error('Email queue worker stopped:', error instanceof Error ? error.message : 'Unknown error');
+        process.exitCode = 1;
+    });
+}

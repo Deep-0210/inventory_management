@@ -1,34 +1,16 @@
-import { Request, Response } from "express";
-import { responseData, serverErrorMessage } from "../Utils/responseHandler";
-import { childVendorListService, sendStockRequestMailService, vendorRequestedDataService } from "../services/vendor.service";
+import {
+    childVendorListService,
+    sendStockRequestMailService,
+    vendorRequestedDataService,
+} from '../services/vendor.service';
+import { handleAuthenticatedRequest } from '../Utils/responseHandler';
 
-export const childVendorList = async (req: Request, res: Response) => {
-    try {
-        const { email } = req.body;
+export const childVendorList = handleAuthenticatedRequest((_req, email) => childVendorListService(email));
+export const vendorRequestedData = handleAuthenticatedRequest((_req, email) => vendorRequestedDataService(email));
 
-        const childVendorList = await childVendorListService(email);
-        return responseData(res, childVendorList.status, childVendorList.message, childVendorList.data);
-    } catch (error) {
-        serverErrorMessage(res, { error });
-    }
-}
-
-export const sendStockRequestMail = async (req: Request, res: Response) => {
-    try {
-        const { productName, productPrice, productQuantity, email } = req.body;
-        const isMailSent = await sendStockRequestMailService({ productName, productPrice, productQuantity, email });
-        return responseData(res, isMailSent.status, isMailSent.message, isMailSent.data);
-    } catch (error) {
-        serverErrorMessage(res, { error });
-    }
-}
-
-export const vendorRequestedData = async (req: Request, res: Response) => {
-    try {
-        const { email } = req.body;
-        const allStockData = await vendorRequestedDataService(email);
-        return responseData(res, allStockData.status, allStockData.message, allStockData.data);
-    } catch (error) {
-        serverErrorMessage(res, { error });
-    }
-}
+export const sendStockRequestMail = handleAuthenticatedRequest((req, email) => {
+    const { productName, productPrice, productQuantity, stockId, _id } = req.body ?? {};
+    return sendStockRequestMailService({
+        email, productName, productPrice, productQuantity, stockId: stockId ?? _id,
+    });
+});

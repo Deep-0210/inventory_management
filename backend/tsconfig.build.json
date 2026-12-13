@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmitOnError": true
+  },
+  "exclude": ["dist", "node_modules", "__test__", "eslint.config.mts", "swagger-autogen.ts"]
+}

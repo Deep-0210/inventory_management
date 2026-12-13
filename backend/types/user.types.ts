@@ -9,6 +9,16 @@ export type UserCredentialsType = {
     password: string
 };
 
+export const USER_ROLES = ['vendor', 'adminVendor', 'superVendor'] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
+export const canManageVendors = (role: UserRole): boolean =>
+    role === 'adminVendor' || role === 'superVendor';
+
+export const canAssignRole = (actorRole: UserRole, targetRole: UserRole): boolean =>
+    canManageVendors(actorRole) && USER_ROLES.includes(targetRole) &&
+    USER_ROLES.indexOf(targetRole) <= USER_ROLES.indexOf(actorRole);
+
 export type OtpType = {
     email: string
     otp: string
@@ -19,7 +29,7 @@ export type UserDataType = {
     firstName: string
     lastName: string
     country: string
-    role: string
+    role: UserRole
     city: string
 };
 
@@ -27,14 +37,4 @@ export type UserRegisterOtpType = UserDataType & {
     otp: string
     password: string
     userEmail: string
-}
-
-export type SendUser = {
-    email: string,
-    firstName: string
-    lastName: string
-    country: string
-    city: string
-    role: 'superVendor' | 'adminVendor' | 'vendor',
-    password: string
 }

@@ -1,69 +1,81 @@
-import { SQSClient, ReceiveMessageCommand, DeleteMessageCommand, SendMessageCommand } from "@aws-sdk/client-sqs";
-import { parentPort } from "worker_threads";
+import { randomUUID } from 'node:crypto';
+import {
+    DeleteMessageCommand, ReceiveMessageCommand, SendMessageCommand, SQSClient,
+} from '@aws-sdk/client-sqs';
+import joi from 'joi';
+import { userMail } from '../services/mail.service';
+import { ForgetOTPTemplate } from '../View/ForgetOTP';
 
+interface RecoveryEmail {
+    otp: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+    subject?: string;
+}
 
-const client = new SQSClient({
-    region: "ap-south-1",
-    credentials: {
-        accessKeyId: "",
-        secretAccessKey: ""
-    }
+const recoveryEmailSchema = joi.object<RecoveryEmail>({
+    otp: joi.string().pattern(/^\d{6}$/).required(),
+    firstName: joi.string().required(),
+    lastName: joi.string().required(),
+    email: joi.string().email({ tlds: false }).required(),
+    subject: joi.string(),
 });
 
-const queueUrl = "";
-
-
-export const senEmail = async (otp: string, firstName: string, lastName: string, email: string, subject: string) => {
-    const command = new SendMessageCommand({
-        QueueUrl: "",
-        MessageBody: JSON.stringify({
-            otp,
-            firstName,
-            lastName,
-            email,
-            subject
-        }),
-        MessageGroupId: "inventory-otp",
-        MessageDeduplicationId: new Date().getMilliseconds().toString()
-    });
-
-    await client.send(command)
+function getQueueUrl() {
+    const queueUrl = process.env.SQS_QUEUE_URL;
+    if (!queueUrl) throw new Error('Set SQS_QUEUE_URL before using the email queue');
+    return queueUrl;
 }
 
-let deletedMessages = 0;
-export const pullSqs = async () => {
+const client = new SQSClient({});
 
-    try {
-        const command = new ReceiveMessageCommand({
-            QueueUrl: "",
-            MaxNumberOfMessages: 5,
-            WaitTimeSeconds: 5,
-        });
+export async function queuePasswordRecoveryEmail(email: RecoveryEmail): Promise<void> {
+    const queueUrl = getQueueUrl();
+    await client.send(new SendMessageCommand({
+        QueueUrl: queueUrl,
+        MessageBody: JSON.stringify(email),
+        ...(queueUrl.endsWith('.fifo') && {
+            MessageGroupId: 'inventory-otp',
+            MessageDeduplicationId: randomUUID(),
+        }),
+    }));
+}
 
-        console.log("Worker: running task at", new Date().toLocaleTimeString());
-        const response = await client.send(command);
+export async function processEmailQueue(signal: AbortSignal): Promise<void> {
+    const queueUrl = getQueueUrl();
 
+    while (!signal.aborted) {
+        const { Messages = [] } = await client.send(new ReceiveMessageCommand({
+            QueueUrl: queueUrl,
+            MaxNumberOfMessages: 1,
+            WaitTimeSeconds: 20,
+            VisibilityTimeout: 90,
+        }), { abortSignal: signal });
 
-        if (response.Messages && response.Messages.length > 0) {
-            for (const msg of response.Messages) {
-                console.log((msg))
+        for (const message of Messages) {
+            if (signal.aborted) return;
+            if (!message.Body || !message.ReceiptHandle) continue;
 
-                const isDeleted = await client.send(
-                    new DeleteMessageCommand({
-                        QueueUrl: queueUrl,
-                        ReceiptHandle: msg.ReceiptHandle,
-                    })
+            try {
+                const { error, value: email } = recoveryEmailSchema.validate(JSON.parse(message.Body));
+                if (error) {
+                    console.error('Invalid recovery email queue message');
+                    continue;
+                }
+
+                const result = await userMail(
+                    email.email, '', ForgetOTPTemplate(email.otp, email.firstName, email.lastName), email.subject
                 );
-
-                deletedMessages += 1;
-                console.log({ isDeleted, deletedMessages })
+                if (result.response) {
+                    await client.send(new DeleteMessageCommand({
+                        QueueUrl: queueUrl,
+                        ReceiptHandle: message.ReceiptHandle,
+                    }));
+                }
+            } catch {
+                console.error('Could not process a recovery email queue message');
             }
         }
-    } catch (error) {
-        console.error("Error polling SQS:", error);
     }
 }
-
-setInterval(pullSqs, 5000);
-
-parentPort?.on("message", () => { });

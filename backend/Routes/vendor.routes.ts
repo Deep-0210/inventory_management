@@ -1,11 +1,15 @@
-import express from "express";
-import { childVendorList, sendStockRequestMail, vendorRequestedData } from "../Controller/vendor.controller";
+import { Router } from 'express';
+import {
+    childVendorList,
+    sendStockRequestMail,
+    vendorRequestedData,
+} from '../Controller/vendor.controller';
+import { middleware } from '../Middleware/auth.middleware';
 
-const vendorRoutes = express.Router();
+export const vendorRoutes = Router();
 
-vendorRoutes.get('/childVendors', childVendorList) // api for get the vendor list under the logIn user
-vendorRoutes.post('/sendRequestMail', sendStockRequestMail) // api for send the request mail for the stock request
-vendorRoutes.get('/vendorAllRequestData', vendorRequestedData)
-
+vendorRoutes.get('/vendors', middleware, childVendorList);
+vendorRoutes.get('/requests', middleware, vendorRequestedData);
+vendorRoutes.post('/requests', middleware, sendStockRequestMail);
 
 export default vendorRoutes;

@@ -1,66 +1,90 @@
-import { RequestedStock } from "../Models/stockRequest.model";
-import { User } from "../Models/user.model";
-import { SendStockData, StockType } from "../types/stock.type";
-import { SendUser, UserServiceType } from "../types/user.types";
-import { SendStockRequest } from "../View/sendStockRequest";
-import { userMail } from "../services/mail.service";
+import { isObjectIdOrHexString } from 'mongoose';
+import { RequestedStock } from '../Models/stockRequest.model';
+import { Stock } from '../Models/stock.model';
+import { User } from '../Models/user.model';
+import { canManageVendors } from '../types/user.types';
+import { validateStockQuantity } from '../Validation/ValidateNewStockData';
+import { SendStockRequest } from '../View/sendStockRequest';
+import { userMail } from './mail.service';
 
-export const childVendorListService = async (email: string): Promise<UserServiceType<Array<SendUser> | string>> => {
-    try {
-        const adminVendor = await User.findOne({ "email": email });
+const vendorNotFound = { status: 404, message: 'Vendor data not found' };
 
-        if (!adminVendor) {
-            return { status: 400, message: "Vendor data not found" };
-        }
-
-        const childVendors = await User.find({ "vendorRef": adminVendor?._id }).select({ vendorRef: 0, createdAt: 0, updatedAt: 0, __v: 0 });
-        return { status: 200, message: "Child vendor fetched successfully", data: childVendors };
-    } catch (error) {
-        return { status: 500, message: "Internal Server Error", data: error as string };
+export async function childVendorListService(email: string) {
+    const vendor = await User.findOne({ email });
+    if (!vendor) return vendorNotFound;
+    if (!canManageVendors(vendor.role)) {
+        return { status: 403, message: 'You cannot view the vendor list' };
     }
+
+    const data = await User.find({ vendorRef: vendor._id, _id: { $ne: vendor._id } })
+        .select('_id firstName lastName email role country city').lean();
+    return { status: 200, message: 'Child vendors fetched successfully', data };
 }
 
-export const sendStockRequestMailService = async ({ productName, productPrice, productQuantity, email }: StockType): Promise<UserServiceType<string>> => {
-    try {
-        const userData = await User.findOne({ "email": email }).exec();
-
-        if (!userData) {
-            return { status: 400, message: "Vendor data not found" }
-        }
-
-        const requestVendorData = await User.findOne({ "_id": userData?.vendorRef });
-
-        if (!requestVendorData) {
-            return { status: 400, message: "Requested vendor data not found" }
-        }
-
-        const template = SendStockRequest(requestVendorData?.firstName, requestVendorData?.lastName, productName, productPrice, productQuantity);
-
-        const mail = await userMail(requestVendorData?.email, userData?.email, template, `Stock request from ${userData?.firstName} ${userData?.lastName}`);
-
-        if (!mail.response) {
-            return { status: 500, message: "Fail to send the mail" }
-        }
-
-        return { status: 200, message: "Request sent successfully" }
-    } catch (error) {
-        return { status: 500, message: "Internal Server Error", data: error as string };
-    }
+interface StockRequestInput {
+    email: string;
+    stockId?: unknown;
+    productName?: unknown;
+    productPrice?: unknown;
+    productQuantity: unknown;
 }
 
-export const vendorRequestedDataService = async (email: string): Promise<UserServiceType<Array<SendStockData> | string>> => {
-    try {
-        const userData = await User.findOne({ "email": email });
+export async function sendStockRequestMailService(input: StockRequestInput) {
+    const { stockId, productName, productPrice, email } = input;
+    const { error, value: quantity } = validateStockQuantity(input.productQuantity);
+    if (error) return { status: 400, message: 'Enter a positive whole quantity' };
 
-        if (!userData) {
-            return { status: 400, message: "Vendor data not found" };
-        }
-
-        const stockHistory = await RequestedStock.find({ "requestedId": userData?._id }).select({ createdAt: 0, updatedAt: 0, __v: 0, requestedId: 0, attendantId: 0 });
-
-        return { status: 200, message: "All stock data fetched successfully", data: stockHistory };
-
-    } catch (error) {
-        return { status: 500, message: "Internal Server Error", data: error as string };
+    const vendor = await User.findOne({ email });
+    if (!vendor) return vendorNotFound;
+    if (!vendor.vendorRef || vendor.vendorRef.equals(vendor._id)) {
+        return { status: 400, message: 'This account has no parent vendor' };
     }
+
+    let itemFilter;
+    if (stockId !== undefined) {
+        if (!isObjectIdOrHexString(stockId)) return { status: 400, message: 'Invalid stock ID' };
+        itemFilter = { _id: stockId };
+    } else {
+        if (typeof productName !== 'string' || typeof productPrice !== 'string') {
+            return { status: 400, message: 'Select a stock item' };
+        }
+        itemFilter = { productName, productPrice };
+    }
+
+    const [parent, item] = await Promise.all([
+        User.findById(vendor.vendorRef),
+        Stock.findOne({ ...itemFilter, vendorId: vendor.vendorRef }),
+    ]);
+    if (!parent || !item) return { status: 404, message: 'Stock item not found in the parent catalog' };
+
+    const availableQuantity = Number(item.productQuantity);
+    if (!Number.isSafeInteger(availableQuantity) || quantity > availableQuantity) {
+        return { status: 400, message: 'Requested quantity exceeds available stock' };
+    }
+
+    const request = await RequestedStock.create({
+        requestedId: vendor._id,
+        attendantId: parent._id,
+        productName: item.productName,
+        productPrice: item.productPrice,
+        productQuantity: String(quantity),
+    });
+
+    await userMail(
+        parent.email,
+        vendor.email,
+        SendStockRequest(parent.firstName, parent.lastName, item.productName, item.productPrice, String(quantity)),
+        `Stock request from ${vendor.firstName} ${vendor.lastName}`
+    );
+
+    return { status: 200, message: 'Request sent successfully', data: { id: request.id } };
+}
+
+export async function vendorRequestedDataService(email: string) {
+    const vendor = await User.findOne({ email });
+    if (!vendor) return vendorNotFound;
+
+    const data = await RequestedStock.find({ requestedId: vendor._id })
+        .select('_id productName productQuantity productPrice status').sort({ createdAt: -1 }).lean();
+    return { status: 200, message: 'All stock data fetched successfully', data };
 }

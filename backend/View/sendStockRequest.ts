@@ -1,3 +1,5 @@
+import { escapeHtml } from '../Utils/escapeHtml';
+
 export const SendStockRequest = (firstName: string, lastName: string, productName: string, productPrice: string, productQuantity: string) => {
     return `<!DOCTYPE html>
     <html lang="en">
@@ -183,18 +185,18 @@ export const SendStockRequest = (firstName: string, lastName: string, productNam
     
             <div class="mailText">
     
-                <div class="userName">Hello ${firstName} ${lastName} ......</div>
+                <div class="userName">Hello ${escapeHtml(firstName)} ${escapeHtml(lastName)} ......</div>
     
                 <div class="div2">
                     Here your requested data
                 </div>
     
                 <div class="requestData">
-                    Product-name: ${productName}
+                    Product-name: ${escapeHtml(productName)}
                     <br>
-                    Product-price: ${productPrice}
+                    Product-price: ${escapeHtml(productPrice)}
                     <br>
-                    Product-quantity: ${productQuantity}
+                    Product-quantity: ${escapeHtml(productQuantity)}
                 </div>
             </div>
             <div class="bottomLine">
