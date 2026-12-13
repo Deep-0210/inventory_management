@@ -1,132 +1,172 @@
-import React, { useEffect, useState } from 'react'
+import { useState } from 'react';
+import { useFormik } from 'formik';
+import * as yup from 'yup';
+import { VscEyeClosed, VscEye } from 'react-icons/vsc';
+import { DialogHeader, DialogBody } from '@material-tailwind/react';
+import ThemedDialog from '../common/ThemedDialog';
+import ThemeToggle from '../common/ThemeToggle';
+import { API_ENDPOINTS } from '../../constants/apiEndpoints';
+import { useToast } from '../../hooks/useToast';
 import { postRequest } from '../../Service/Service';
-import { VscEyeClosed, VscEye } from 'react-icons/vsc'
-import { useFormik } from 'formik'
-import * as Yup from 'yup';
-import { ToastContainer, toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-import { Data, UserSignUp } from '../../Types/Types';
-import { Button, Dialog, DialogHeader, DialogBody } from "@material-tailwind/react"
 import RegisterUserData from '../UserRegistration/RegisterUserData';
 
-export default function SignUp({ openModal, resetModalValue }: { openModal: number, resetModalValue: (e: string | number) => void }) {
+interface SignUpProps {
+    open: boolean;
+    onClose: () => void;
+}
 
-    // Function to print error Message
-    const errorMessage = (data: string) => {
-        toast.error(`${data}`, {
-            position: 'bottom-left',
-            autoClose: 3000
+export default function SignUp({ open, onClose }: SignUpProps) {
+    const { showError } = useToast();
+    const [showPassword, setShowPassword] = useState(false);
+    const [registration, setRegistration] = useState<{ email: string; password: string }>();
+
+    const { values, errors, handleBlur, handleChange, handleSubmit, touched, resetForm, isSubmitting } =
+        useFormik({
+            initialValues: { userEmail: '', userPassword: '' },
+            validationSchema: yup.object({
+                userEmail: yup.string().trim().email('Enter a valid email').required('Email is required'),
+                userPassword: yup.string().required('Password is required')
+                    .min(6, 'Use at least six characters')
+                    .matches(/[a-z]/, 'Include a lowercase letter')
+                    .matches(/[A-Z]/, 'Include an uppercase letter')
+                    .matches(/\d/, 'Include a number')
+                    .matches(/[^\w]/, 'Include a special character'),
+            }),
+            onSubmit: async ({ userEmail, userPassword }) => {
+                const email = userEmail.trim();
+                try {
+                    const response = await postRequest(API_ENDPOINTS.CHECK_USER_EXIST, { email });
+                    if (!response.ok || response.message !== 'New User') {
+                        showError(response.message || 'Could not check this email');
+                        return;
+                    }
+
+                    setRegistration({ email, password: userPassword });
+                    resetForm();
+                    setShowPassword(false);
+                    onClose();
+                } catch {
+                    showError('Could not reach the inventory API');
+                }
+            },
         });
-    }
 
-    // Function to validate user data
-    const validatePassword = Yup.object({
-        userEmail: Yup.string().required('* Email is a required field').matches(/^[a-zA-Z0-9.]+@[a-zA-Z]+\.[a-zA-Z]{2,5}$/, "* Invalid Email"),
-        userPassword: Yup.string().required('* Password is a required field').min(6, "Password must be 6 character long").matches(/[a-z]/, "* Password requires a lowercase letter").matches(/[A-Z]/, "* Password requires an uppercase letter").matches(/[\d]/, "* Password requires a number").matches(/[@#$%]/, "* Password required a special character")
-    })
+    const handleClose = () => {
+        if (isSubmitting) return;
+        resetForm();
+        setShowPassword(false);
+        onClose();
+    };
 
-    // formic to set and user data and validate data
-    const { values, errors, handleBlur, handleChange, handleSubmit, touched } = useFormik({
-        initialValues: { userEmail: "", userPassword: "" },
-        validationSchema: validatePassword,
-        onSubmit: (values) => {
-            signUpUser(values)
-        }
-    })
-
-
-    // Function to send data of user and receive response
-    const [openRegisterModal, setOpenRegisterModal] = useState<number>(0)
-    const [userData, setUserData] = useState<UserSignUp>()
-    const signUpUser = (data: Data) => {
-        const newData = JSON.stringify({
-            email: data.userEmail,
-            password: data.userPassword
-        });
-
-        setUserData(JSON.parse(newData))
-        postRequest("", newData).then((res) => {
-            if (res.Message.includes("New User")) {
-                setOpenRegisterModal(2)
-                handleOpen()
-            }
-            else if (res.Message.includes("User Already Exist")) {
-                errorMessage("User Already Exist");
-            }
-        }).catch(() => {
-            errorMessage("Something Went Wrong");
-        })
-    }
-
-    // Function to show and hide password
-    const [passwdEye, setPasswdEye] = useState(0)
-    const showHidePassword = () => {
-        const val = document.getElementById('userPassword') as HTMLInputElement;
-
-        if (passwdEye === 0 && val?.type === "password") {
-            setPasswdEye(1)
-            val.type = "text";
-        }
-        else {
-            setPasswdEye(0)
-            val.type = "password";
-        }
-    }
-
-    const [open, setOpen] = React.useState(false);
-    const handleOpen = () => {
-        setOpen(!open);
-        resetModalValue(0)
-    }
-
-    useEffect(() => {
-        if (openModal === 1) {
-            handleOpen()
-        }
-
-    }, [openModal])
+    const togglePasswordVisibility = () => setShowPassword((previous) => !previous);
 
     return (
         <>
-            <Dialog placeholder={'mainModal'} open={open} handler={handleOpen} className='signUpCard text-white'>
-                <DialogHeader placeholder={'title'} className='text-white'>Create-new User</DialogHeader>
-                <DialogBody placeholder={'body'}>
-                    <div>
-                        <div className='w-[400px] mx-auto h-max pb-5 my-10 rounded-lg userCard border-2 border-white'>
-                            <form onSubmit={handleSubmit}>
+            <ThemedDialog
+                placeholder="mainModal"
+                open={open}
+                handler={handleClose}
+                className="theme-account-dialog"
+            >
+                <DialogHeader placeholder="title" className="theme-account-heading">
+                    <span>Create new user</span>
+                    <ThemeToggle />
+                </DialogHeader>
+                <DialogBody placeholder="body" className="theme-account-body">
+                    <form onSubmit={handleSubmit} noValidate>
+                        <p className="theme-account-message text-sm mb-4">
+                            Enter the new vendor’s email address and an initial password.
+                        </p>
 
-                                {/* div to take email input */}
-                                <div className='w-full mt-5 px-5'>
-                                    <div className='text-white font-semibold text-xs pb-1 ps-0.5'><span>Email</span></div>
-                                    <input type="email" name="userEmail" id="userEmail" value={values.userEmail} className='rounded-lg px-2 bg-white h-8 w-full placeholder:text-black placeholder:font-semibold text-black' placeholder='Email' onChange={handleChange} onBlur={handleBlur} />
-                                    <div className='text-sm text-red-700 font-semibold mt-1'>{touched.userEmail && errors.userEmail}</div>
+                        <div className="theme-account-box space-y-4">
+                            {/* Email input */}
+                            <div>
+                                <label
+                                    htmlFor="userEmailSignUp"
+                                    className="block font-semibold text-sm mb-1.5"
+                                >
+                                    Email address
+                                </label>
+                                <input
+                                    type="email"
+                                    name="userEmail"
+                                    id="userEmailSignUp"
+                                    value={values.userEmail}
+                                    className="theme-account-field w-full border"
+                                    placeholder="name@example.com"
+                                    onChange={handleChange}
+                                    onBlur={handleBlur}
+                                    autoComplete="email"
+                                />
+                                {touched.userEmail && errors.userEmail && (
+                                    <p role="alert" className="text-xs theme-account-error font-semibold mt-1.5">
+                                        {errors.userEmail}
+                                    </p>
+                                )}
+                            </div>
+
+                            {/* Password input */}
+                            <div>
+                                <label
+                                    htmlFor="userPasswordSignUp"
+                                    className="block font-semibold text-sm mb-1.5"
+                                >
+                                    Password
+                                </label>
+                                <div className="relative">
+                                    <input
+                                        type={showPassword ? 'text' : 'password'}
+                                        name="userPassword"
+                                        id="userPasswordSignUp"
+                                        value={values.userPassword}
+                                        className="theme-account-field pr-11 w-full border"
+                                        placeholder="Enter password"
+                                        onChange={handleChange}
+                                        onBlur={handleBlur}
+                                        autoComplete="new-password"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={togglePasswordVisibility}
+                                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded theme-account-reveal"
+                                    >
+                                        {showPassword ? <VscEye size={18} /> : <VscEyeClosed size={18} />}
+                                    </button>
                                 </div>
-
-                                {/* div for password input */}
-                                <div className='w-full mt-4 px-5 relative'>
-                                    <div className='text-white font-semibold text-xs pb-1 ps-0.5'><span>Password</span></div>
-
-                                    {passwdEye === 0 ?
-                                        <div className='absolute right-0 pe-10 text-black pt-2.5 hover:cursor-pointer'><VscEyeClosed onClick={showHidePassword} /></div>
-                                        :
-                                        <div className='absolute right-0 pe-10 text-black pt-2.5 hover:cursor-pointer'><VscEye onClick={showHidePassword} /></div>}
-
-                                    <input type="password" name="userPassword" value={values.userPassword} id="userPassword" className='rounded-lg px-2 bg-white h-8 w-full placeholder:text-black placeholder:font-semibold text-black' placeholder='Password' onChange={handleChange} onBlur={handleBlur} />
-                                    <div className='text-sm text-red-700 font-semibold mt-1'>{touched.userPassword && errors.userPassword}</div>
-                                </div>
-
-                                {/* div for submit button */}
-                                <div className='mt-5 w-max mx-auto'>
-                                    <Button placeholder={'signUp'} color="green" type='submit'>sign-up</Button>
-                                </div>
-                            </form>
+                                {touched.userPassword && errors.userPassword && (
+                                    <p role="alert" className="text-xs theme-account-error font-semibold mt-1.5">
+                                        {errors.userPassword}
+                                    </p>
+                                )}
+                            </div>
                         </div>
-                        <ToastContainer />
-                    </div>
-                </DialogBody>
-            </Dialog>
 
-            <RegisterUserData userData={userData} openModal={openRegisterModal} resetModalValue={resetModalValue} />
+                        {/* Actions */}
+                        <div className="theme-account-actions">
+                            <button
+                                type="button"
+                                onClick={handleClose}
+                                disabled={isSubmitting}
+                                className="theme-account-cancel"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={isSubmitting}
+                                className="theme-account-submit"
+                            >
+                                {isSubmitting ? 'Checking…' : 'Continue'}
+                            </button>
+                        </div>
+                    </form>
+                </DialogBody>
+            </ThemedDialog>
+
+            {registration && (
+                <RegisterUserData registration={registration} open onClose={() => setRegistration(undefined)} />
+            )}
         </>
-    )
+    );
 }

@@ -1,253 +1,313 @@
-import React, { useEffect, useState } from 'react'
-import address from './Address.json'
-import { CityData, RegisterUser, RootState, UserRegistration, UserSignUp } from '../../Types/Types';
-import * as yup from 'yup'
+import { useState } from 'react';
+import * as yup from 'yup';
 import { useFormik } from 'formik';
-import { postRequest, putRequest } from '../../Service/Service';
-import { useSelector } from 'react-redux';
-import { Button, Dialog, DialogHeader, DialogBody } from "@material-tailwind/react"
+import { DialogHeader, DialogBody } from '@material-tailwind/react';
+import ThemedDialog from '../common/ThemedDialog';
+import ThemeToggle from '../common/ThemeToggle';
+import address from './Address.json';
+import { API_ENDPOINTS } from '../../constants/apiEndpoints';
+import { USER_ROLES } from '../../constants/roles';
+import { useAuth } from '../../hooks/useAuth';
+import { useToast } from '../../hooks/useToast';
+import { patchRequest, postRequest } from '../../Service/Service';
+import { LogInUserData, VendorRegistration } from '../../Types/Types';
 import CheckOTP from '../CheckOTP/CheckOTP';
 
-export default function RegisterUserData({ userData, openModal, resetModalValue }: Readonly<{ userData: UserSignUp | undefined | UserRegistration, openModal: number, resetModalValue: (e: string | number) => void }>) {
+interface RegisterUserDataProps {
+    targetUser?: LogInUserData;
+    registration?: Pick<VendorRegistration, 'email' | 'password'>;
+    open: boolean;
+    onClose: () => void;
+    onSaved?: () => void;
+}
 
-    const logInUserData = useSelector((state: RootState) => state.value[0])
+const profileSchema = yup.object({
+    firstName: yup.string().trim().max(80).required('First name is required'),
+    lastName: yup.string().trim().max(80).required('Last name is required'),
+    vendorRole: yup.string().required('Select a role').oneOf(Object.values(USER_ROLES), 'Select a role'),
+    userCountry: yup.string().required('Select a country').notOneOf(['def'], 'Select a country'),
+    userCity: yup.string().required('Select a city').notOneOf(['def'], 'Select a city'),
+});
 
-    // Validation from yup
-    const validateUserData = yup.object({
-        firstName: yup.string().required("* First Name is a required field").matches(/^[a-zA-Z]+$/, "* First Name should be characters only"),
-        lastName: yup.string().required("* Last Name is a required field").matches(/^[A-Za-z]+$/, "* Last Name should be characters only"),
-        vendorRole: yup.string().required("* Role is a required field").notOneOf(['def'], 'Role is a required field'),
-        userCountry: yup.string().required("* Country is a required field").notOneOf(['def'], 'Country is a required field'),
-        userCity: yup.string().required("* City is a required field").notOneOf(['def'], 'City is a required field')
-    });
+export default function RegisterUserData({ targetUser, registration, open, onClose, onSaved }: RegisterUserDataProps) {
+    const { user, isSuperVendor, isPrivileged } = useAuth();
+    const { showError } = useToast();
+    const [pendingRegistration, setPendingRegistration] = useState<VendorRegistration>();
+    const isEditMode = Boolean(targetUser);
+    const isEditingSelf = Boolean(targetUser?._id && user?._id === targetUser._id);
 
-    // validation schema for update user-data
-    const validateUpdateUserData = yup.object({
-        firstName: yup.string().required("* First Name is a required field").matches(/^[a-zA-Z]+$/, "* First Name should be characters only"),
-        lastName: yup.string().required("* Last Name is a required field").matches(/^[A-Za-z]+$/, "* Last Name should be characters only"),
-        vendorRole: yup.string().required("* Role is a required field").notOneOf(['def'], 'Role is a required field'),
-        userCountry: yup.string().required("* Country is a required field").notOneOf(['def'], 'Country is a required field'),
-        userCity: yup.string().required("* City is a required field").notOneOf(['def'], 'City is a required field'),
-        email: yup.string().required("Email is a required field").matches(/^[a-zA-Z0-9.]+@[a-zA-Z]+\.[a-zA-Z]{2,5}$/, "* Invalid Email")
-    });
+    const {
+        values, touched, errors, handleBlur, handleSubmit, handleChange, setFieldValue, resetForm, isSubmitting,
+    } = useFormik({
+        enableReinitialize: true,
+        initialValues: {
+            email: targetUser?.email ?? registration?.email ?? '',
+            firstName: targetUser?.firstName ?? '',
+            lastName: targetUser?.lastName ?? '',
+            vendorRole: targetUser?.role ?? 'def',
+            userCountry: targetUser?.country ?? 'def',
+            userCity: targetUser?.city ?? 'def',
+        },
+        validationSchema: profileSchema,
+        onSubmit: async (values) => {
+            const profile = {
+                firstName: values.firstName.trim(),
+                lastName: values.lastName.trim(),
+                role: values.vendorRole,
+                country: values.userCountry,
+                city: values.userCity,
+            };
 
-    // Formic state for store data and validation
-    const { values, touched, errors, handleBlur, handleSubmit, handleChange, setValues } = useFormik({
-        initialValues: { firstName: "", lastName: "", vendorRole: "def", userCountry: "def", userCity: "", email: "" },
-        validationSchema: userData && 'role' in userData && userData?.role?.length > 0 ? validateUpdateUserData : validateUserData,
-        onSubmit: (values) => {
-            if (userData && 'role' in userData && userData?.role?.length > 0 && updateUser === 1) {
-                updateUserData(values)
-            }
-            if (updateUser === 0) {
-                submitUserData(values)
-            }
-        }
-    });
-
-    // useEffect to get city data based in state data
-    const [cityData, setCityData] = useState<Array<CityData>>([])
-    useEffect(() => {
-        const countryData = address.Country.find((d) => d.CountryName === values.userCountry);
-        const city: Array<CityData> = address.Cities.filter((d) => String(d.CountryID) === String(countryData?.CountryID));
-        setCityData(city)
-    }, [values.userCountry]);
-
-    // Function to submit userData 
-    const [openCheckOTPModal, setOpenCheckOTPModal] = useState<number>(0)
-    const [registerData, setRegisterData] = useState<UserRegistration>()
-    const [button, setButton] = useState(0)
-    const submitUserData = (data: RegisterUser) => {
-        setButton(1)
-        const Data = JSON.stringify({
-            email: userData?.email,
-            firstName: data.firstName,
-            lastName: data.lastName,
-            role: data.vendorRole,
-            country: data.userCountry,
-            city: data.userCity
-        });
-        setRegisterData({
-            email: userData?.email as string,
-            password: userData?.password as string,
-            firstName: data.firstName,
-            lastName: data.lastName,
-            role: data.vendorRole,
-            country: data.userCountry,
-            city: data.userCity
-        })
-
-        postRequest("userRegistrationOTP", Data).then((res) => {
-            if (res.Message.includes("OTP Generated")) {
-                setOpenCheckOTPModal(3)
-                handleOpen()
-            }
-            else {
-                setButton(0)
-            }
-        }).catch((err) => {
-            console.log(err)
-            setButton(0)
-        })
-    }
-
-    // Function for api call to update user data
-    const updateUserData = (data: RegisterUser) => {
-        if (userData && 'role' in userData && userData?.role?.length > 0 && updateUser === 1) {
-            const updatedData = {
-                id: userData?._id,
-                userEmail: data?.email,
-                firstName: data?.firstName,
-                lastName: data?.lastName,
-                country: data?.userCountry,
-                role: data?.vendorRole,
-                city: data?.userCity
-            }
-
-            putRequest('updateUserData', JSON.stringify(updatedData)).then((res) => {
-                if (res?.message?.includes('userData updated successfully')) {
-                    resetModalValue('updated')
-                    setUpdateUser(0)
-                    setOpen(false)
+            try {
+                if (targetUser) {
+                    const endpoint = isEditingSelf ? API_ENDPOINTS.CURRENT_USER
+                        : targetUser._id && API_ENDPOINTS.USER(targetUser._id);
+                    if (!endpoint) {
+                        showError('Could not identify this user');
+                        return;
+                    }
+                    const response = await patchRequest(endpoint, profile);
+                    if (response.ok) onSaved?.();
+                    else showError(response.message || 'Could not edit this profile');
+                } else if (registration) {
+                    const response = await postRequest(API_ENDPOINTS.REGISTER_USER_OTP, {
+                        email: registration.email, ...profile,
+                    });
+                    if (response.ok) setPendingRegistration({ ...registration, ...profile });
+                    else showError(response.message || 'Could not send the registration code');
                 }
-            }).catch((err) => {
-                console.log(err)
-                resetModalValue('error')
-            })
-        }
-    }
-
-    // useEffect to check email is there or not
-    useEffect(() => {
-        if (!userData?.email) {
-            // navigate('/user-page')
-            resetModalValue(0)
-        }
-
-    }, [])
-
-    // useEffect to set the data for update user data
-    const [updateUser, setUpdateUser] = useState<number>(0)
-    useEffect(() => {
-        if (userData && 'role' in userData && userData?.role?.length > 0) {
-            setUpdateUser(1)
-            const updateUserData = {
-                email: userData?.email,
-                firstName: userData?.firstName,
-                lastName: userData?.lastName,
-                vendorRole: userData?.role,
-                userCountry: userData?.country,
-                userCity: userData?.city
+            } catch {
+                showError('Could not reach the inventory API');
             }
-            setValues(updateUserData)
-        }
+        },
+    });
 
-    }, [userData])
+    const country = address.Country.find(({ CountryName }) => CountryName === values.userCountry);
+    const cityData = country ? address.Cities.filter(({ CountryID }) => String(CountryID) === String(country.CountryID)) : [];
 
-    // Function and state for open and close modal
-    const [open, setOpen] = useState(false);
-    const handleOpen = () => {
-        setOpen(!open);
-        resetModalValue(0)
-    }
-
-    /**
-     * useEffect to open modal when 
-     * @openModal variable will update
-     */
-    useEffect(() => {
-        if (openModal === 2) {
-            handleOpen()
-        }
-
-    }, [openModal])
+    const handleClose = () => {
+        if (isSubmitting) return;
+        resetForm();
+        onClose();
+    };
 
     return (
         <>
-            <Dialog placeholder={'mainModal'} open={open} handler={handleOpen} className='signUpCard text-white'>
-                <DialogHeader placeholder={'title'} className='text-white'>Add user information</DialogHeader>
-                <DialogBody placeholder={'body'}>
-                    <div className='bg-[rgb(3,29,78)]'>
-                        <div className='my-10'>
-                            <div className='max-w-[400px] mx-auto rounded-lg pb-5 border-2 border-white' >
-                                <form onSubmit={handleSubmit}>
+            <ThemedDialog
+                placeholder="mainModal"
+                open={open && !pendingRegistration}
+                handler={handleClose}
+                className="theme-account-dialog"
+            >
+                <DialogHeader placeholder="title" className="theme-account-heading">
+                    <span>{isEditMode ? 'Update user information' : 'Add user information'}</span>
+                    <ThemeToggle />
+                </DialogHeader>
+                <DialogBody placeholder="body" className="theme-account-body">
+                    <form onSubmit={handleSubmit} noValidate>
+                        <div className="theme-account-box space-y-4">
+                            {/* Email field (shown in edit mode) */}
+                            {isEditMode && (
+                                <div>
+                                    <label
+                                        htmlFor="regEmail"
+                                        className="block font-semibold text-sm mb-1.5"
+                                    >
+                                        Email address
+                                    </label>
+                                    <input
+                                        type="email"
+                                        name="email"
+                                        id="regEmail"
+                                        value={values.email}
+                                        className="theme-account-field w-full border"
+                                        placeholder="Email"
+                                        readOnly
+                                    />
+                                    {touched.email && errors.email && (
+                                        <p role="alert" className="theme-account-error text-xs font-semibold mt-1.5">
+                                            {errors.email}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
 
-                                    {/* div for email when we have to update user-data */}
-                                    {updateUser === 1 && <div className='w-full mt-5 px-5'>
-                                        <div className='text-white font-semibold text-xs pb-1 ps-0.5'><span>Email *</span></div>
-                                        <input type="email" name="email" value={values?.email} id="email" className='rounded-lg px-2 bg-white h-8 w-full placeholder:text-black placeholder:font-semibold text-black' placeholder='First Name' onChange={handleChange} onBlur={handleBlur} />
-                                        <div className='text-red-700 font-semibold'><small>{touched.email && errors.email}</small></div>
-                                    </div>}
+                            {/* First & Last Name */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label
+                                        htmlFor="firstName"
+                                        className="block font-semibold text-sm mb-1.5"
+                                    >
+                                        First name
+                                    </label>
+                                    <input
+                                        type="text"
+                                        name="firstName"
+                                        id="firstName"
+                                        value={values.firstName}
+                                        className="theme-account-field w-full border"
+                                        placeholder="First name"
+                                        onChange={handleChange}
+                                        onBlur={handleBlur}
+                                    />
+                                    {touched.firstName && errors.firstName && (
+                                        <p role="alert" className="theme-account-error text-xs font-semibold mt-1.5">
+                                            {errors.firstName}
+                                        </p>
+                                    )}
+                                </div>
 
-                                    {/* User first name div */}
-                                    <div className='w-full mt-5 px-5'>
-                                        <div className='text-white font-semibold text-xs pb-1 ps-0.5'><span>First Name *</span></div>
-                                        <input type="text" name="firstName" value={values?.firstName} id="firstName" className='rounded-lg px-2 bg-white h-8 w-full placeholder:text-black placeholder:font-semibold text-black' placeholder='First Name' onChange={handleChange} onBlur={handleBlur} />
-                                        <div className='text-red-700 font-semibold'><small>{touched.firstName && errors.firstName}</small></div>
-                                    </div>
+                                <div>
+                                    <label
+                                        htmlFor="lastName"
+                                        className="block font-semibold text-sm mb-1.5"
+                                    >
+                                        Last name
+                                    </label>
+                                    <input
+                                        type="text"
+                                        name="lastName"
+                                        id="lastName"
+                                        value={values.lastName}
+                                        className="theme-account-field w-full border"
+                                        placeholder="Last name"
+                                        onChange={handleChange}
+                                        onBlur={handleBlur}
+                                    />
+                                    {touched.lastName && errors.lastName && (
+                                        <p role="alert" className="theme-account-error text-xs font-semibold mt-1.5">
+                                            {errors.lastName}
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
 
-                                    {/* user last name div */}
-                                    <div className='w-full mt-5 px-5'>
-                                        <div className='text-white font-semibold text-xs pb-1 ps-0.5'><span>Last Name *</span></div>
-                                        <input type="text" name="lastName" id="lastName" className='rounded-lg px-2 bg-white h-8 w-full placeholder:text-black placeholder:font-semibold text-black' placeholder='Last Name' value={values?.lastName} onChange={handleChange} onBlur={handleBlur} />
-                                        <div className='text-red-700 font-semibold'><small>{touched.lastName && errors.lastName}</small></div>
-                                    </div>
+                            {/* Role */}
+                            <div>
+                                <label
+                                    htmlFor="vendorRole"
+                                    className="block font-semibold text-sm mb-1.5"
+                                >
+                                    Role
+                                </label>
+                                <select
+                                    name="vendorRole"
+                                    id="vendorRole"
+                                    className="theme-account-field w-full font-semibold border"
+                                    value={values.vendorRole}
+                                    disabled={isEditingSelf}
+                                    onChange={handleChange}
+                                    onBlur={handleBlur}
+                                >
+                                    <option value="def">Select vendor role</option>
+                                    {isSuperVendor && (
+                                        <option value={USER_ROLES.SUPER_VENDOR}>Super vendor</option>
+                                    )}
+                                    {isPrivileged && (
+                                        <option value={USER_ROLES.ADMIN_VENDOR}>Admin vendor</option>
+                                    )}
+                                    <option value={USER_ROLES.VENDOR}>Vendor</option>
+                                </select>
+                                {touched.vendorRole && errors.vendorRole && (
+                                    <p role="alert" className="theme-account-error text-xs font-semibold mt-1.5">
+                                        {errors.vendorRole}
+                                    </p>
+                                )}
+                            </div>
 
-                                    {/* vendor role selection */}
-                                    <div className='w-full mt-5 px-5'>
-                                        <div className='text-white font-semibold text-xs pb-1 ps-0.5'><span>Role *</span></div>
-                                        <select name="vendorRole" id="vendorRole" className='w-full rounded-lg h-8 font-semibold' value={values?.vendorRole} onChange={handleChange} onBlur={handleBlur}>
-                                            <option value="def">Select vendor role</option>
-                                            {logInUserData?.role === 'superVendor' && <option value="superVendor">superVendor</option>}
-                                            {((logInUserData?.role === 'adminVendor') || (logInUserData?.role === 'superVendor')) && <option value="adminVendor">adminVendor</option>}
-                                            <option value="vendor">vendor</option>
-                                        </select>
-                                        <div className='text-red-700 font-semibold'><small>{touched.vendorRole && errors.vendorRole}</small></div>
-                                    </div>
+                            {/* Country & City */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label
+                                        htmlFor="userCountry"
+                                        className="block font-semibold text-sm mb-1.5"
+                                    >
+                                        Country
+                                    </label>
+                                    <select
+                                        name="userCountry"
+                                        id="userCountry"
+                                        className="theme-account-field w-full font-semibold border"
+                                        value={values.userCountry}
+                                        onChange={(event) => {
+                                            handleChange(event);
+                                            void setFieldValue('userCity', 'def', false);
+                                        }}
+                                        onBlur={handleBlur}
+                                    >
+                                        <option value="def">Please select</option>
+                                        {address.Country.map((c) => (
+                                            <option value={c.CountryName} key={c.CountryID}>
+                                                {c.CountryName}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    {touched.userCountry && errors.userCountry && (
+                                        <p role="alert" className="theme-account-error text-xs font-semibold mt-1.5">
+                                            {errors.userCountry}
+                                        </p>
+                                    )}
+                                </div>
 
-                                    {/* user select country div */}
-                                    <div className='w-full mt-5 px-5'>
-                                        <div className='text-white font-semibold text-xs pb-1 ps-0.5'><span>Country *</span></div>
-                                        <select name="userCountry" id="userCountry" className='w-full rounded-lg h-8 font-semibold' value={values?.userCountry} onChange={handleChange} onBlur={handleBlur}>
-                                            <option value="def">Please Select</option>
-                                            {
-                                                address.Country.map((e) => {
-                                                    return (
-                                                        <option value={e.CountryName} key={e.CountryID}>{e.CountryName}</option>
-                                                    )
-                                                })
-                                            }
-                                        </select>
-                                        <div className='text-red-700 font-semibold'><small>{touched.userCountry && errors.userCountry}</small></div>
-                                    </div>
-
-                                    {/* user select city div */}
-                                    <div className='w-full mt-5 px-5'>
-                                        <div className='text-white font-semibold text-xs pb-1 ps-0.5'><span>City *</span></div>
-                                        <select name="userCity" id="userCity" className='w-full rounded-lg h-8 font-semibold' value={values?.userCity} onChange={handleChange} onBlur={handleBlur}>
-                                            <option value="def">Please Select</option>
-                                            {
-                                                cityData.map((e) => {
-                                                    return (
-                                                        <option value={e.Name} key={e.CityID}>{e.Name}</option>
-                                                    )
-                                                })
-                                            }
-                                        </select>
-                                        <div className='text-red-700 font-semibold'><small>{touched.userCountry && errors.userCountry}</small></div>
-                                    </div>
-
-                                    {/* Button to submit data */}
-                                    <div className='mt-5 w-max mx-auto'>
-                                        {button === 1 ? <Button placeholder={'submit'} color="green" type='submit' disabled>submit</Button> : <Button placeholder={'submit'} color="green" type='submit'>submit</Button>}
-                                    </div>
-                                </form>
+                                <div>
+                                    <label
+                                        htmlFor="userCity"
+                                        className="block font-semibold text-sm mb-1.5"
+                                    >
+                                        City
+                                    </label>
+                                    <select
+                                        name="userCity"
+                                        id="userCity"
+                                        className="theme-account-field w-full font-semibold border"
+                                        value={values.userCity}
+                                        onChange={handleChange}
+                                        onBlur={handleBlur}
+                                    >
+                                        <option value="def">Please select</option>
+                                        {cityData.map((city) => (
+                                            <option value={city.Name} key={city.CityID}>
+                                                {city.Name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    {touched.userCity && errors.userCity && (
+                                        <p role="alert" className="theme-account-error text-xs font-semibold mt-1.5">
+                                            {errors.userCity}
+                                        </p>
+                                    )}
+                                </div>
                             </div>
                         </div>
-                    </div>
+
+                        {/* Actions */}
+                        <div className="theme-account-actions">
+                            <button
+                                type="button"
+                                onClick={handleClose}
+                                disabled={isSubmitting}
+                                className="theme-account-cancel"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                disabled={isSubmitting}
+                                className="theme-account-submit"
+                            >
+                                {isSubmitting
+                                    ? 'Submitting…'
+                                    : isEditMode
+                                    ? 'Update'
+                                    : 'Submit'}
+                            </button>
+                        </div>
+                    </form>
                 </DialogBody>
-            </Dialog>
-            <CheckOTP openModal={openCheckOTPModal} registerData={registerData} resetModalValue={resetModalValue} />
+            </ThemedDialog>
+
+            {pendingRegistration && <CheckOTP registerData={pendingRegistration} onClose={onClose} />}
         </>
-    )
+    );
 }
