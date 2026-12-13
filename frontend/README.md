@@ -1,46 +1,19 @@
-# Getting Started with Create React App
+# Inventory Frontend
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+The React and TypeScript application provides sign-in, password recovery, vendor management, catalog editing, and stock request tracking.
 
-## Available Scripts
+## Local development
 
-In the project directory, you can run:
+Run `npm ci` followed by `npm start` in this directory. The development server listens on port 3000. The API defaults to `http://localhost:3005`. Set `REACT_APP_API` in `.env` before starting or building to use another API. For separate production deployments, set `CLIENT_ORIGIN` on the backend to the frontend's origin.
 
-### `npm start`
+Run `npm run lint`, `npm run type-check`, `npm test -- --watchAll=false`, and `npm run build` before opening a pull request.
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+## Code map
 
-The page will reload if you make edits.\
-You will also see any lint errors in the console.
+- `src/App.tsx` defines routes. `components/routes/` validates the session and applies role gates before rendering protected pages.
+- `components/layout/` holds the shared layout, and `components/UserMainPage/` contains the catalog and vendor management pages.
+- `src/Store/Index.ts` owns the active user's profile. Use the typed hooks and `useAuth()` for session-aware rendering.
+- `src/Service/Service.ts` is the shared Axios client. Check the response's `ok` field for HTTP success and catch connection failures.
+- `src/constants/` holds application routes, endpoint paths, and role names. `src/App.test.tsx` covers the sign-in screen.
 
-### `npm test`
-
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
-
-### `npm run build`
-
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
-
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
-
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
-
-### `npm run eject`
-
-**Note: this is a one-way operation. Once you `eject`, you can’t go back!**
-
-If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
-
-You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
+See [frontend contributor guidance](AGENTS.md) for implementation conventions.
