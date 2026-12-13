@@ -1,242 +1,273 @@
-import React, { useEffect, useState } from 'react'
-import Header from '../Header/Header'
-import PrintTable from '../UserMainPage/Table'
-import {
-  Button,
-  Dialog,
-  DialogHeader,
-  DialogBody,
-  DialogFooter
-} from '@material-tailwind/react'
-import { postRequest, putRequest } from '../../Service/Service'
-import Message from '../TostMessage/Message'
-import { RootState, StockRequest } from '../../Types/Types'
-import { useSelector } from 'react-redux'
+import { useState } from 'react';
+import type { FormEvent, ReactNode } from 'react';
+import { DialogBody, DialogFooter, DialogHeader } from '@material-tailwind/react';
+import { FiArrowDown, FiArrowRight, FiCheckCircle, FiClipboard, FiClock, FiPackage } from 'react-icons/fi';
+import type { IconType } from 'react-icons';
+import { API_ENDPOINTS } from '../../constants/apiEndpoints';
+import { useAuth } from '../../hooks/useAuth';
+import { useToast } from '../../hooks/useToast';
+import { patchRequest, postRequest } from '../../Service/Service';
+import type { EditStockData, StockRequest } from '../../Types/Types';
+import ThemedDialog from '../common/ThemedDialog';
+import InventoryTable, { requestColumns, stockColumns } from '../UserMainPage/Table';
+
+interface StockSectionProps {
+  id: string;
+  title: string;
+  description: string;
+  icon: IconType;
+  children: ReactNode;
+}
+
+function StockSection({ id, title, description, icon: Icon, children }: StockSectionProps) {
+  return (
+    <section className="workspace-card" id={id} aria-labelledby={id + '-title'}>
+      <div className="workspace-card-header">
+        <span className="workspace-card-icon"><Icon aria-hidden="true" /></span>
+        <div>
+          <h2 id={id + '-title'}>{title}</h2>
+          <p>{description}</p>
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
 
 export default function GetAvailableStock() {
-  const [open, setOpen] = React.useState(false)
-  const handleOpen = () => setOpen(!open)
+  const { user, isPrivileged } = useAuth();
+  const { showSuccess, showError } = useToast();
+  const [requestData, setRequestData] = useState<EditStockData>();
+  const [quantity, setQuantity] = useState('');
+  const [requestError, setRequestError] = useState('');
+  const [sending, setSending] = useState(false);
+  const [responding, setResponding] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const hasParentVendor = Boolean(user?.vendorRef && user.vendorRef !== user._id);
 
-  // useEffect for the set bg height and width
-  const [width, setWidth] = useState<number>(window.innerWidth)
-  const [height, setHeight] = useState<number>(window.innerHeight)
-  useEffect(() => {
-    setHeight(window.innerHeight)
-    setWidth(window.innerWidth)
+  const handleClose = () => {
+    if (!sending) setRequestData(undefined);
+  };
 
-  }, [window.innerHeight, window.innerWidth])
+  const sendStockRequest = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!requestData || sending) return;
 
-  const [data, setData] = useState({
-    productName: '',
-    productQuantity: '',
-    productPrice: '',
-    status: ""
-  })
-
-  // useEffect for set stock data in modal
-  useEffect(() => {
-    if (data && 'productName' in data && data?.productName !== '') {
-      setOpen(true)
+    const amount = quantity.trim();
+    const requestedQuantity = Number(amount);
+    if (!/^\d+$/.test(amount) || !Number.isSafeInteger(requestedQuantity) || requestedQuantity < 1) {
+      setRequestError('Enter a positive whole quantity.');
+      return;
     }
-  }, [data])
 
-  const [successMessage, setSuccessMessage] = useState<string>('')
-  const [errorMessage, setErrorMessage] = useState<string>('')
-  const [disableButton, setDisableButton] = useState<boolean>(false)
-
-  // api call for send stock request
-  const sendStockRequest = () => {
-    setDisableButton(true)
-    postRequest('sendRequestMail', JSON.stringify(data))
-      .then(res => {
-        if (res.message === 'Request Send Successfully!!') {
-          setSuccessMessage('Request Sent Successfully !!')
-          setDisableButton(false)
-          setOpen(false)
-          setTimeout(() => {
-            setSuccessMessage('')
-          }, 500)
-        }
-      })
-      .catch(err => {
-        console.log(err)
-        setErrorMessage('Something Went Wrong !!')
-        setDisableButton(false)
-        setTimeout(() => {
-          setErrorMessage('')
-        }, 500)
-      })
-  }
-
-  const [manageRequest, setManageRequest] = useState<StockRequest>()
-  const [reApiCall, setReApiCall] = useState<number>(0)
-
-  useEffect(() => {
-    if (manageRequest && "productName" in manageRequest && manageRequest?.productName !== "") {
-      putRequest('answerRequestedStock', JSON.stringify({ id: manageRequest?._id, status: manageRequest?.status })).then((res) => {
-        console.log(res)
-        if (res?.message === "Request Updated Successfully!!") {
-          setReApiCall(1)
-          setSuccessMessage("Request Updated Successfully !!")
-          setTimeout(() => {
-            setReApiCall(0)
-            setSuccessMessage("")
-          }, 500)
-        }
-        else {
-          setErrorMessage("Something Went Wrong !!")
-          setTimeout(() => {
-            setErrorMessage("")
-          }, 500)
-        }
-      }).catch((err) => {
-        console.log(err)
-      })
+    const availableQuantity = Number(requestData.productQuantity);
+    if (Number.isSafeInteger(availableQuantity) && requestedQuantity > availableQuantity) {
+      setRequestError('Enter a quantity within the available stock.');
+      return;
     }
-    setManageRequest(manageRequest)
-  }, [manageRequest])
 
-  const logInUserData = useSelector((state: RootState) => state.value[0])
+    setRequestError('');
+    setSending(true);
+    try {
+      const response = await postRequest(API_ENDPOINTS.SEND_REQUEST_MAIL, {
+        stockId: requestData._id,
+        productQuantity: amount,
+      });
+      if (!response.ok) {
+        setRequestError(response.message || 'Could not submit the stock request. Please try again.');
+        return;
+      }
+
+      showSuccess('Stock request submitted');
+      setRequestData(undefined);
+      setRefresh((value) => value + 1);
+    } catch {
+      setRequestError('Could not reach the inventory API. Please try again.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const respondToRequest = async (id: string, status: 'accept' | 'reject') => {
+    if (responding) return;
+    setResponding(true);
+    try {
+      const response = await patchRequest(API_ENDPOINTS.STOCK_REQUEST(id), { status });
+      if (response.ok) {
+        showSuccess('Request status updated');
+        setRefresh((value) => value + 1);
+      } else {
+        showError(response.message || 'Could not update the stock request');
+      }
+    } catch {
+      showError('Could not reach the inventory API');
+    } finally {
+      setResponding(false);
+    }
+  };
 
   return (
-    <div
-      className="signUpCard text-white overflow-y-scroll"
-      style={{ height: height, width: width }}
-    >
-      <div>
-        <Header />
-      </div>
+    <div className="workspace-requests">
+      <section className="workspace-hero" aria-labelledby="stock-workspace-title">
+        <div>
+          <h1 id="stock-workspace-title">{isPrivileged ? 'Stock requests' : 'Request stock'}</h1>
+          <p>
+            {isPrivileged
+              ? 'Review incoming requests and track the decisions you make.'
+              : 'Browse your vendor’s catalog and track the stock requests you send.'}
+          </p>
+        </div>
+        {hasParentVendor && (
+          <a className="workspace-hero-link" href="#my-requests">
+            My requests <FiArrowDown aria-hidden="true" />
+          </a>
+        )}
+      </section>
 
-      <div>
-        <div className="my-4 text-xl font-semibold">Stock Data: </div>
-        <PrintTable
-          endPoint="getUserStock"
-          reApiCall={reApiCall}
-          setData={setData}
-          controllers={['request']}
-        />
-      </div>
-
-      <div>
-        <Dialog
-          open={open}
-          handler={handleOpen}
-          size="md"
-          placeholder={'requestModal'}
-          className="signUpCard text-white"
+      {isPrivileged && (
+        <StockSection
+          id="pending-stock-requests"
+          title="Pending requests"
+          description="Review stock requests from your vendors."
+          icon={FiClock}
         >
-          <DialogHeader placeholder={'modalTitle'} className="text-white">
-            Are you sure want to send request for {data?.productName} ?
-          </DialogHeader>
-          <DialogBody placeholder={'ModalBody'} className="w-max mx-auto">
-            <div className="border border-white p-4 rounded-lg">
-              {/* div for product name */}
-              <div className="m-5 ms-0 mt-0">
-                <div className="text-white my-1">Product Name</div>
-                <div>
-                  <input
-                    type="text"
-                    name="productName"
-                    id="productName"
-                    value={data?.productName}
-                    className="h-8 rounded-lg mx-auto placeholder:text-black placeholder:font-semibold text-black ps-2 border border-white bg-white cursor-not-allowed"
-                    disabled
-                  />
-                </div>
-              </div>
+          <InventoryTable<StockRequest>
+            endpoint={API_ENDPOINTS.GET_PENDING_STOCK_REQUESTS}
+            refresh={refresh}
+            columns={requestColumns}
+            controls={['accept', 'reject']}
+            busy={responding}
+            onAction={(item, action) => {
+              if (action === 'accept' || action === 'reject') void respondToRequest(item._id, action);
+            }}
+            emptyState={{ title: 'No pending requests', description: 'New requests from your vendors will appear here.' }}
+          />
+        </StockSection>
+      )}
 
-              {/* div for product Quantity */}
-              <div className="m-5 ms-0">
-                <div className="text-white my-1">Product Quantity</div>
-                <div>
-                  <input
-                    type="text"
-                    name="productName"
-                    id="productName"
-                    value={data?.productQuantity}
-                    className="h-8 rounded-lg mx-auto placeholder:text-black placeholder:font-semibold text-black ps-2 border border-white bg-white"
-                    onChange={e => {
-                      setData(prev => ({
-                        ...prev,
-                        productQuantity: e.target.value
-                      }))
-                    }}
-                  />
-                </div>
-              </div>
-
-              {/* div for product price */}
-              <div className="m-5 ms-0 mb-3">
-                <div className="text-white my-1">Product Price</div>
-                <div>
-                  <input
-                    type="text"
-                    name="productName"
-                    id="productName"
-                    value={data?.productPrice}
-                    className="h-8 rounded-lg mx-auto placeholder:text-black placeholder:font-semibold text-black ps-2 border border-white bg-white cursor-not-allowed"
-                    disabled
-                  />
-                </div>
+      {(hasParentVendor || !isPrivileged) && (
+        <StockSection
+          id="available-stock"
+          title="Available stock"
+          description="Select an item to request it from your vendor."
+          icon={FiPackage}
+        >
+          {hasParentVendor ? (
+            <InventoryTable<EditStockData>
+              endpoint={API_ENDPOINTS.GET_PARENT_STOCK}
+              refresh={refresh}
+              columns={stockColumns}
+              controls={['request']}
+              onAction={(item) => {
+                setQuantity('');
+                setRequestError('');
+                setRequestData(item);
+              }}
+              emptyState={{ title: 'No stock available', description: 'Items will appear once your vendor adds them to the catalog.' }}
+            />
+          ) : (
+            <div className="workspace-empty">
+              <span className="workspace-empty-icon"><FiPackage aria-hidden="true" /></span>
+              <div>
+                <strong>No catalog assigned</strong>
+                <p>Ask your admin vendor which catalog this account can use.</p>
               </div>
             </div>
-          </DialogBody>
-          <DialogFooter placeholder={'modalFooter'}>
-            <Button
-              placeholder={'cancelButton'}
-              variant="gradient"
-              color="red"
-              onClick={handleOpen}
-              className="mx-4"
-              disabled={disableButton}
-            >
-              <span>Cancel</span>
-            </Button>
-            <Button
-              placeholder={'confirmButton'}
-              variant="gradient"
-              color="green"
-              onClick={sendStockRequest}
-              disabled={disableButton}
-            >
-              <span>Confirm</span>
-            </Button>
-          </DialogFooter>
-        </Dialog>
-      </div>
+          )}
+        </StockSection>
+      )}
 
-      <Message successMessage={successMessage} errorMessage={errorMessage} />
+      {hasParentVendor && (
+        <StockSection
+          id="my-requests"
+          title="My requests"
+          description="Check the status of requests you’ve sent."
+          icon={FiClipboard}
+        >
+          <InventoryTable<StockRequest>
+            endpoint={API_ENDPOINTS.VENDOR_ALL_REQUESTS}
+            refresh={refresh}
+            columns={requestColumns}
+            emptyState={{
+              title: 'No requests yet',
+              description: 'Choose Request next to an item in Available stock to send your first request.',
+            }}
+          />
+        </StockSection>
+      )}
 
-      {logInUserData?.role !== "vendor" && <div className="mt-20">
-        <div className="my-4 text-xl font-semibold">Requested Stock Data: </div>
-        <PrintTable
-          endPoint="getPendingStockRequestedData"
-          reApiCall={reApiCall}
-          setData={setManageRequest}
-          controllers={['Accept', 'Reject']}
-        />
-      </div>}
+      {isPrivileged && (
+        <StockSection
+          id="responded-stock-requests"
+          title="Responded requests"
+          description="See the requests you’ve accepted or rejected."
+          icon={FiCheckCircle}
+        >
+          <InventoryTable<StockRequest>
+            endpoint={API_ENDPOINTS.GET_RESPONDED_STOCK_REQUESTS}
+            refresh={refresh}
+            columns={requestColumns}
+            emptyState={{ title: 'No responses yet', description: 'Requests you respond to will appear here.' }}
+          />
+        </StockSection>
+      )}
 
-
-      {logInUserData?.role !== "vendor" && <div className="mt-20">
-        <div className="my-4 text-xl font-semibold">Responded Stock Data: </div>
-        <PrintTable
-          endPoint="getRespondedStockRequestedData"
-          reApiCall={reApiCall}
-          setData={setManageRequest}
-          controllers={[]}
-        />
-      </div>}
-
-      {(logInUserData?.role === "vendor" || logInUserData?.role === "adminVendor") && <div className="mt-20">
-        <div className="my-4 text-xl font-semibold">All Results: </div>
-        <PrintTable
-          endPoint="vendorAllRequestData"
-          reApiCall={reApiCall}
-          setData={setManageRequest}
-          controllers={[]}
-        />
-      </div>}
+      {requestData && (
+        <ThemedDialog
+          open={true}
+          handler={handleClose}
+          size="sm"
+          placeholder=""
+          className="workspace-request-dialog"
+          aria-labelledby="stock-request-dialog-title"
+        >
+          <form className="workspace-request-form" onSubmit={sendStockRequest} noValidate>
+            <DialogHeader placeholder="" className="workspace-request-heading">
+              <h2 id="stock-request-dialog-title">Request stock</h2>
+              <p>{requestData.productName}</p>
+            </DialogHeader>
+            <DialogBody placeholder="" className="workspace-request-content">
+              <dl className="workspace-request-summary">
+                <div><dt>Available quantity</dt><dd>{requestData.productQuantity}</dd></div>
+                <div><dt>Unit price</dt><dd>{requestData.productPrice}</dd></div>
+              </dl>
+              <div className="workspace-request-field">
+                <label htmlFor="stock-request-quantity">Requested quantity</label>
+                <input
+                  id="stock-request-quantity"
+                  name="productQuantity"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="Enter quantity"
+                  value={quantity}
+                  disabled={sending}
+                  required
+                  aria-invalid={Boolean(requestError)}
+                  aria-describedby={requestError ? 'stock-request-error' : 'stock-request-hint'}
+                  onChange={(event) => {
+                    setQuantity(event.target.value);
+                    setRequestError('');
+                  }}
+                />
+                {requestError ? (
+                  <p id="stock-request-error" className="workspace-request-error" role="alert">{requestError}</p>
+                ) : (
+                  <p id="stock-request-hint" className="workspace-field-hint">
+                    Enter the number of units you’d like to request.
+                  </p>
+                )}
+              </div>
+            </DialogBody>
+            <DialogFooter placeholder="" className="workspace-request-footer">
+              <button type="button" className="workspace-button" onClick={handleClose} disabled={sending}>Cancel</button>
+              <button type="submit" className="workspace-button workspace-button--primary" disabled={sending}>
+                {sending ? 'Sending…' : 'Send request'}
+                {!sending && <FiArrowRight aria-hidden="true" />}
+              </button>
+            </DialogFooter>
+          </form>
+        </ThemedDialog>
+      )}
     </div>
-  )
+  );
 }

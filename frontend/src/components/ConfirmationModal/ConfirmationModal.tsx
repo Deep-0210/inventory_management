@@ -1,66 +1,74 @@
-import React, { useEffect, useState } from 'react'
-import {
-    Button,
-    Dialog,
-    DialogHeader,
-    DialogBody,
-    DialogFooter,
-} from "@material-tailwind/react";
-import { ConfirmationModalTypes } from '../../Types/Types';
+import { useState } from 'react';
+import { DialogBody, DialogFooter, DialogHeader } from '@material-tailwind/react';
 import { deleteRequest } from '../../Service/Service';
+import ThemedDialog from '../common/ThemedDialog';
 
-export default function ConfirmationModal({ openConfirmationModal, resetConfirmationModal, deleteEndPoint, id, title, message }: ConfirmationModalTypes) {
-    const [open, setOpen] = useState(false);
-    const handleOpen = () => {
-        setOpen(!open);
-        resetConfirmationModal(0)
+interface ConfirmationModalProps {
+  endpoint: string;
+  id?: string;
+  title: string;
+  message: string;
+  onClose: () => void;
+  onDeleted: () => void;
+}
+
+export default function ConfirmationModal({
+  endpoint, id, title, message, onClose, onDeleted,
+}: ConfirmationModalProps) {
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleClose = () => {
+    if (!isDeleting) onClose();
+  };
+
+  const handleDelete = async () => {
+    if (isDeleting) return;
+    setError('');
+    setIsDeleting(true);
+
+    try {
+      const response = await deleteRequest(endpoint, id === undefined ? undefined : { id });
+      if (response.ok) onDeleted();
+      else setError(response.message || 'Could not delete this record.');
+    } catch {
+      setError('Could not reach the inventory API.');
+    } finally {
+      setIsDeleting(false);
     }
+  };
 
-    useEffect(() => {
-        if (openConfirmationModal === 1) {
-            setOpen(true)
-        }
-    }, [openConfirmationModal])
-
-    // function for perform delete operation
-    const deleteUserData = () => {
-        deleteRequest(deleteEndPoint, JSON.stringify({ "id": id })).then((res) => {
-            if (res?.message) {
-                setOpen(false)
-                resetConfirmationModal(1)
-            }
-        }).catch((err) => {
-            console.log(err)
-            resetConfirmationModal(2)
-            setOpen(false)
-        })
-    }
-
-    return (
-        <div>
-            <Dialog placeholder={'mainDialog'} open={open} handler={handleOpen} animate={{
-                mount: { scale: 1, y: 0 }, unmount: { scale: 0.9, y: -100 }
-            }}
-            >
-                <DialogHeader placeholder={'title'}>{title?.length > 0 ? title : ''}</DialogHeader>
-                <DialogBody placeholder={'body'}>
-                    {message?.length > 0 ? message : ''}
-                </DialogBody>
-                <DialogFooter placeholder={'footer'}>
-                    <Button
-                        placeholder={'cancel'}
-                        variant="gradient"
-                        color="green"
-                        onClick={handleOpen}
-                        className="mr-1"
-                    >
-                        <span>Cancel</span>
-                    </Button>
-                    <Button placeholder={'delete'} variant="gradient" color="red" id={id} onClick={deleteUserData}>
-                        <span>Confirm</span>
-                    </Button>
-                </DialogFooter>
-            </Dialog>
-        </div>
-    )
+  return (
+    <ThemedDialog
+      placeholder=""
+      open={true}
+      size="sm"
+      handler={handleClose}
+      className="workspace-request-dialog"
+      aria-labelledby="confirm-dialog-title"
+    >
+      <div className="workspace-request-form">
+        <DialogHeader placeholder="" className="workspace-request-heading">
+          <h2 id="confirm-dialog-title">{title}</h2>
+        </DialogHeader>
+        <DialogBody placeholder="" className="workspace-request-content">
+          <p>{message}</p>
+          {error && <p role="alert" className="workspace-request-error mt-3">{error}</p>}
+        </DialogBody>
+        <DialogFooter placeholder="" className="workspace-request-footer">
+          <button type="button" className="workspace-button" onClick={handleClose} disabled={isDeleting}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="workspace-button workspace-button--danger"
+            onClick={handleDelete}
+            disabled={isDeleting}
+          >
+            {isDeleting ? 'Deleting…' : 'Delete'}
+          </button>
+        </DialogFooter>
+      </div>
+    </ThemedDialog>
+  );
 }

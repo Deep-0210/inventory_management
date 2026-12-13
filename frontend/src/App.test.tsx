@@ -1,9 +1,143 @@
-import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import store, { logInUserAction } from './Store/Index';
+import * as api from './Service/Service';
+import { API_ENDPOINTS } from './constants/apiEndpoints';
+import { USER_ROLES } from './constants/roles';
+import { APP_ROUTES } from './constants/routes';
 import App from './App';
 
-test('renders learn react link', () => {
-  render(<App />);
-  const linkElement = screen.getByText(/learn react/i);
-  expect(linkElement).toBeInTheDocument();
+afterEach(() => {
+  jest.restoreAllMocks();
+  localStorage.clear();
+  store.dispatch(logInUserAction.clearLogInUserData());
+  window.history.replaceState({}, '', APP_ROUTES.ROOT);
+});
+
+test('shows one sign-in form and explains the available account roles', () => {
+  render(
+    <Provider store={store}>
+      <App />
+    </Provider>
+  );
+  expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Access guide' })).toHaveAttribute('href', '#access-guide');
+  expect(screen.getByRole('heading', { name: 'Vendor' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Admin vendor' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Super vendor' })).toBeInTheDocument();
+});
+
+test('remembers the selected color mode when the sign-in page reopens', () => {
+  const firstVisit = render(<Provider store={store}><App /></Provider>);
+  fireEvent.click(screen.getByRole('button', { name: 'Switch to dark mode' }));
+  expect(screen.getByRole('heading', { name: 'Sign in' }).closest('[data-theme]'))
+    .toHaveAttribute('data-theme', 'dark');
+  firstVisit.unmount();
+
+  render(<Provider store={store}><App /></Provider>);
+  fireEvent.click(screen.getByRole('button', { name: 'Switch to light mode' }));
+  expect(screen.getByRole('heading', { name: 'Sign in' }).closest('[data-theme]'))
+    .toHaveAttribute('data-theme', 'light');
+});
+
+test('shows a rejected sign-in inside the form and links to password recovery', async () => {
+  jest.spyOn(api, 'postRequest').mockResolvedValue({
+    ok: false, status: 401, message: 'Please check your email or password',
+  });
+
+  render(
+    <Provider store={store}>
+      <App />
+    </Provider>
+  );
+
+  fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'vendor@example.com' } });
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'example-password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Please check your email or password');
+  expect(localStorage.getItem('token')).toBeNull();
+
+  fireEvent.click(screen.getByRole('link', { name: 'Forgot password?' }));
+  expect(await screen.findByRole('heading', { name: 'Reset your password' })).toBeInTheDocument();
+});
+
+test('returns an expired session to sign-in when opening a protected link', async () => {
+  window.history.replaceState({}, '', APP_ROUTES.ADD_STOCK);
+  localStorage.setItem('token', 'expired-session');
+  jest.spyOn(api, 'getRequest').mockResolvedValue({ ok: false, status: 401, message: 'Unauthorized' });
+
+  render(
+    <Provider store={store}>
+      <App />
+    </Provider>
+  );
+
+  expect(await screen.findByRole('heading', { name: /Sign In/i })).toBeInTheDocument();
+  expect(localStorage.getItem('token')).toBeNull();
+});
+
+test('lets a vendor find stock and send a request with a valid quantity', async () => {
+  window.history.replaceState({}, '', APP_ROUTES.REQUEST_STOCK);
+  localStorage.setItem('token', 'vendor-session');
+  jest.spyOn(api, 'getRequest').mockImplementation(async (endpoint) => {
+    switch (endpoint) {
+      case API_ENDPOINTS.CURRENT_USER:
+        return {
+          ok: true, status: 200, message: '',
+          data: { _id: 'vendor', vendorRef: 'parent', firstName: 'Vendor', role: USER_ROLES.VENDOR },
+        };
+      case API_ENDPOINTS.GET_PARENT_STOCK:
+        return {
+          ok: true, status: 200, message: '',
+          data: [{ _id: 'box', productName: 'Packing boxes', productPrice: '20', productQuantity: '5' }],
+        };
+      default:
+        return { ok: true, status: 200, message: '', data: [] };
+    }
+  });
+  const sendRequest = jest.spyOn(api, 'postRequest').mockResolvedValue({ ok: true, status: 200, message: '' });
+
+  render(<Provider store={store}><App /></Provider>);
+
+  const request = await screen.findByRole('button', { name: 'Request', exact: true }, { timeout: 5000 });
+  expect(screen.getByText('No requests yet')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Switch to dark mode' }));
+  fireEvent.click(request);
+
+  const dialogElement = await screen.findByRole('dialog');
+  expect(dialogElement).toHaveAttribute('data-theme', 'dark');
+  const dialog = within(dialogElement);
+  const quantity = dialog.getByLabelText('Requested quantity');
+  const submit = dialog.getByRole('button', { name: 'Send request' });
+  fireEvent.change(quantity, { target: { value: '6' } });
+  fireEvent.click(submit);
+  expect(await dialog.findByRole('alert')).toHaveTextContent('Enter a quantity within the available stock.');
+  expect(sendRequest).not.toHaveBeenCalled();
+
+  fireEvent.change(quantity, { target: { value: '2' } });
+  fireEvent.click(submit);
+  expect(await screen.findByText('Stock request submitted')).toBeInTheDocument();
+  expect(sendRequest).toHaveBeenCalledWith(API_ENDPOINTS.SEND_REQUEST_MAIL, { stockId: 'box', productQuantity: '2' });
+});
+
+test('switches the sign-up dialog and workspace to the same mode', async () => {
+  window.history.replaceState({}, '', APP_ROUTES.REQUEST_STOCK);
+  localStorage.setItem('token', 'admin-session');
+  jest.spyOn(api, 'getRequest').mockImplementation(async (endpoint) => ({
+    ok: true, status: 200, message: '',
+    data: endpoint === API_ENDPOINTS.CURRENT_USER
+      ? { _id: 'admin', vendorRef: 'admin', firstName: 'Admin', role: USER_ROLES.ADMIN_VENDOR }
+      : [],
+  }));
+
+  render(<Provider store={store}><App /></Provider>);
+
+  const createUser = await screen.findByRole('button', { name: 'Create user' }, { timeout: 5000 });
+  fireEvent.click(createUser);
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Switch to dark mode' }));
+
+  expect(dialog).toHaveAttribute('data-theme', 'dark');
+  expect(createUser.closest('[data-theme]')).toHaveAttribute('data-theme', 'dark');
 });
