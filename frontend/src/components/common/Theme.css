@@ -1,0 +1,237 @@
+.theme-surface {
+    color-scheme: light;
+    --theme-page: #f3f6fa;
+    --theme-panel: #fff;
+    --theme-soft: #f3f7fc;
+    --theme-alt: #edf3fa;
+    --theme-hover: #f9fbfe;
+    --theme-text: #14243b;
+    --theme-muted: #506177;
+    --theme-accent: #214d85;
+    --theme-border: #e1e7ef;
+    --theme-border-strong: #cbd6e3;
+    --theme-input: #fcfdff;
+    --theme-focus: #326cb5;
+    --theme-primary: #193d6a;
+    --theme-primary-hover: #123053;
+    --theme-primary-text: #fff;
+    --theme-success-bg: #e9f6ee;
+    --theme-success-border: #b9dccc;
+    --theme-success-text: #205d40;
+    --theme-warning-bg: #fbf3df;
+    --theme-warning-border: #e2ce9b;
+    --theme-warning-text: #6e4c10;
+    --theme-error-bg: #fff4f3;
+    --theme-error-border: #f0d3d1;
+    --theme-error-text: #9f282b;
+    --theme-shadow: rgb(20 43 72 / 5%);
+}
+
+.theme-surface[data-theme="dark"] {
+    color-scheme: dark;
+    --theme-page: #0c1525;
+    --theme-panel: #152239;
+    --theme-soft: #111d31;
+    --theme-alt: #20324e;
+    --theme-hover: #1b2b45;
+    --theme-text: #edf3fc;
+    --theme-muted: #abbcd1;
+    --theme-accent: #adcaff;
+    --theme-border: #32435e;
+    --theme-border-strong: #536a89;
+    --theme-input: #101c30;
+    --theme-focus: #a1c4ff;
+    --theme-primary: #abcaff;
+    --theme-primary-hover: #c5dbff;
+    --theme-primary-text: #11233f;
+    --theme-success-bg: #153a30;
+    --theme-success-border: #36795f;
+    --theme-success-text: #a4e8c4;
+    --theme-warning-bg: #3b2d17;
+    --theme-warning-border: #806536;
+    --theme-warning-text: #ffdc92;
+    --theme-error-bg: #3e222c;
+    --theme-error-border: #884959;
+    --theme-error-text: #ffc0c6;
+    --theme-shadow: rgb(0 0 0 / 18%);
+}
+
+.theme-app {
+    min-height: 100vh;
+    background: var(--theme-page);
+    color: var(--theme-text);
+}
+
+.theme-toggle {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 0 10px;
+    border: 1px solid var(--theme-border);
+    border-radius: 9px;
+    background: var(--theme-panel);
+    color: var(--theme-accent);
+    font-size: 0.84rem;
+    font-weight: 650;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.theme-toggle:hover {
+    background: var(--theme-alt);
+}
+
+.theme-toggle:focus-visible {
+    outline: 2px solid var(--theme-focus);
+    outline-offset: 3px;
+}
+
+.theme-toggle svg {
+    flex-shrink: 0;
+    font-size: 1rem;
+}
+
+.theme-account-dialog[role="dialog"] {
+    width: min(100% - 28px, 29rem);
+    min-width: 0;
+    max-width: none;
+    max-height: calc(100dvh - 28px);
+    overflow-y: auto;
+    border: 1px solid var(--theme-border);
+    border-radius: 18px;
+    background: var(--theme-panel);
+    color: var(--theme-text);
+    font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+.theme-account-dialog .theme-account-heading {
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--theme-border);
+    color: var(--theme-text);
+    font-size: 1.25rem;
+    font-weight: 750;
+}
+
+.theme-account-dialog .theme-account-body {
+    padding: 20px 24px 24px;
+    color: var(--theme-text);
+    font-weight: 500;
+}
+
+.theme-account-box {
+    padding: 18px;
+    border: 1px solid var(--theme-border);
+    border-radius: 12px;
+    background: var(--theme-soft);
+}
+
+.theme-account-body :is(input, select).theme-account-field {
+    min-height: 44px;
+    padding: 8px 12px;
+    border-color: var(--theme-border-strong);
+    border-radius: 8px;
+    background: var(--theme-input);
+    color: var(--theme-text);
+    font-size: 0.94rem;
+    font-weight: 500;
+}
+
+.theme-account-body .theme-account-field[readonly],
+.theme-account-body .theme-account-field:disabled {
+    background: var(--theme-alt);
+    color: var(--theme-muted);
+    opacity: 0.85;
+    cursor: not-allowed;
+}
+
+.theme-account-body .theme-account-field::placeholder {
+    color: var(--theme-muted);
+    opacity: 1;
+}
+
+.theme-account-body :is(.theme-account-field, .theme-account-reveal, .theme-account-submit, .theme-account-cancel):focus-visible {
+    outline: 2px solid var(--theme-focus);
+    outline-offset: 2px;
+}
+
+.theme-account-body .theme-account-reveal {
+    color: var(--theme-muted);
+}
+
+.theme-account-body .theme-account-reveal:hover {
+    color: var(--theme-text);
+}
+
+.theme-account-body .theme-account-message {
+    color: var(--theme-muted);
+}
+
+.theme-account-body .theme-account-link {
+    color: var(--theme-accent);
+}
+
+.theme-account-body .theme-account-error {
+    color: var(--theme-error-text);
+}
+
+.theme-account-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--theme-border);
+}
+
+.theme-account-body .theme-account-cancel {
+    display: inline-flex;
+    min-height: 42px;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 16px;
+    border: 1px solid var(--theme-border-strong);
+    border-radius: 8px;
+    background: var(--theme-panel);
+    color: var(--theme-accent);
+    font-size: 0.88rem;
+    font-weight: 675;
+}
+
+.theme-account-body .theme-account-cancel:hover:not(:disabled) {
+    background: var(--theme-alt);
+}
+
+.theme-account-body .theme-account-submit {
+    display: inline-flex;
+    min-height: 42px;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 18px;
+    border-radius: 8px;
+    background: var(--theme-primary);
+    color: var(--theme-primary-text);
+    font-size: 0.88rem;
+    font-weight: 700;
+}
+
+.theme-account-body .theme-account-submit:hover:not(:disabled) {
+    background: var(--theme-primary-hover);
+}
+
+.theme-account-body :is(.theme-account-submit, .theme-account-cancel):disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+@media (max-width: 760px) {
+    .theme-toggle span {
+        display: none;
+    }
+}

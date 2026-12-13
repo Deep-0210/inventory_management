@@ -1,21 +1,35 @@
-import nodemailer from 'nodemailer'
+import nodemailer from 'nodemailer';
+import config from '../config';
 
-export const userMail = async (email: string, fromEmail: string, template: string, subject: string) => {
-    const transporter = nodemailer.createTransport({
-        service: "gmail",
-        auth: {
-            user: `${process.env.Mail_Email}`,
-            pass: `${process.env.Mail_Secret}`
-        }
-    });
+const transporter = nodemailer.createTransport({
+    service: 'gmail',
+    auth: { user: config.MAIL.USER, pass: config.MAIL.PASS },
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
+});
 
-    const mailOption = {
-        from: fromEmail,
-        to: email,
-        subject: subject,
-        html: template
+export const userMail = async (
+    toEmail: string,
+    replyTo: string,
+    template: string,
+    subject = config.MAIL.SUBJECT
+): Promise<{ response: string | false }> => {
+    if (!config.MAIL.USER || !config.MAIL.PASS) return { response: false };
+
+    try {
+        const result = await transporter.sendMail({
+            from: config.MAIL.USER,
+            replyTo: replyTo || undefined,
+            to: toEmail,
+            subject,
+            html: template,
+        });
+        return { response: result.response };
+    } catch (error) {
+        console.error('Could not deliver email:', error instanceof Error ? error.message : 'Unknown error');
+        return { response: false };
     }
+};
 
-    return await transporter.sendMail(mailOption)
-}
-
+export default userMail;

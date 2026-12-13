@@ -1,145 +1,112 @@
-import React, { useEffect, useState } from 'react'
-import { Button } from "@material-tailwind/react";
-import { Link, useNavigate } from 'react-router-dom';
-import * as yup from 'yup'
+import { useState } from 'react';
 import { useFormik } from 'formik';
+import { FiArrowRight, FiEye, FiEyeOff } from 'react-icons/fi';
+import { Link, useNavigate } from 'react-router-dom';
+import * as yup from 'yup';
+import { API_ENDPOINTS } from '../../constants/apiEndpoints';
+import { APP_ROUTES } from '../../constants/routes';
 import { postRequest } from '../../Service/Service';
-import { ToastContainer, toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-import { VscEyeClosed, VscEye } from 'react-icons/vsc'
+import AccountLayout from '../layout/AccountLayout';
+
+const signInSchema = yup.object({
+  userEmail: yup.string().trim().email('Enter a valid email address').required('Enter your email address'),
+  userPassword: yup.string().required('Enter your password'),
+});
 
 export default function LogIn() {
+  const navigate = useNavigate();
+  const [showPassword, setShowPassword] = useState(false);
+  const form = useFormik({
+    initialValues: { userEmail: '', userPassword: '' },
+    validationSchema: signInSchema,
+    onSubmit: async ({ userEmail, userPassword }, { setStatus }) => {
+      setStatus(undefined);
+      try {
+        const response = await postRequest<string>(API_ENDPOINTS.LOGIN, {
+          email: userEmail.trim(),
+          password: userPassword,
+        });
+        if (!response.ok || typeof response.data !== 'string' || !response.data) {
+          setStatus(response.message || 'Could not sign in. Please try again.');
+          return;
+        }
 
-  const navigate = useNavigate()
-
-  // Function to show and hide password
-  const [passwdEye, setPasswdEye] = useState(0)
-  const showHidePassword = () => {
-    const val = document.getElementById('userPassword') as HTMLInputElement;
-
-    if (passwdEye === 0 && val?.type === "password") {
-      setPasswdEye(1)
-      val.type = "text";
-    }
-    else {
-      setPasswdEye(0)
-      val.type = "password";
-    }
-  }
-
-  // Function to print message in toastify
-  const errorMessage = (data: string) => {
-    toast.error(`${data}`, {
-      position: 'bottom-left',
-      autoClose: 3000
-    });
-  };
-
-  // Interface of logIn data
-  interface LogIn {
-    userEmail: string,
-    userPassword: string
-  };
-
-  // Function to validate user data
-  const validateLogInData = yup.object({
-    userEmail: yup.string().required("* Email is a required field").matches(/^[a-zA-Z0-9.]+@[a-zA-Z]+\.[a-zA-Z]{2,5}$/, "* Invalid Email"),
-    userPassword: yup.string().required("* Password is a required field").min(6, "* Password must be 6 characters long")
+        localStorage.setItem('token', response.data);
+        navigate(APP_ROUTES.REQUEST_STOCK, { replace: true });
+      } catch {
+        setStatus('Could not reach the sign-in service. Check your connection and try again.');
+      }
+    },
   });
 
-  // Function to access formic for validation
-  const { values, errors, handleBlur, handleChange, handleSubmit, touched } = useFormik({
-    initialValues: { userEmail: "", userPassword: "" },
-    validationSchema: validateLogInData,
-    onSubmit: (values: LogIn) => {
-      submitLogInData(values)
-    }
-  });
-
-  // Function to submit userData
-  const submitLogInData = (values: LogIn) => {
-    const data = JSON.stringify({
-      email: values.userEmail,
-      password: values.userPassword
-    });
-
-    postRequest("user/userLogIn", data).then((res) => {
-      responseMessage(res)
-    }).catch(() => {
-      errorMessage("Something went Wrong")
-    });
-  }
-
-  // Function to print error message
-  const responseMessage = (err: { data: string, Message: string }) => {
-    console.log({ err })
-    if (err.data) {
-      localStorage.setItem("token", err.data)
-      navigate('/request-stock')
-    }
-    else if (err.Message.includes("Please check your email or password")) {
-      errorMessage("Invalid Credentials")
-    }
-    else if (err.Message.includes("User Not Found")) {
-      errorMessage("User Not Found")
-    }
-  }
-
-  // useEffect for the set bg height and width
-  const [width, setWidth] = useState<number>(window.innerWidth)
-  const [height, setHeight] = useState<number>(window.innerHeight)
-  useEffect(() => {
-    setHeight(window.innerHeight)
-    setWidth(window.innerWidth)
-
-  }, [window.innerHeight, window.innerWidth])
+  const emailError = form.touched.userEmail && form.errors.userEmail;
+  const passwordError = form.touched.userPassword && form.errors.userPassword;
 
   return (
-    <div className='signUpCard text-white' style={{ height: height, width: width }}>
-      <div className='flex justify-between'>
-        <div className='text-3xl font-semibold p-3.5 headingText'>Inventory Management Portal</div>
-        <div>
-          <div className='flex'>
-            {/* <div className='pt-3 px-2'>
-              <Button placeholder={'sign-up'} color="green"><Link to='/'>sign-up</Link></Button>
-            </div> */}
-          </div>
+    <AccountLayout>
+      <h1 className="account-title" id="account-title">Sign in</h1>
+      <p className="account-description">Use the email and password for your vendor account.</p>
+
+      <form className="account-form" onSubmit={form.handleSubmit} noValidate>
+        {typeof form.status === 'string' && <p className="account-error" role="alert">{form.status}</p>}
+
+        <div className="account-field">
+          <label className="account-label" htmlFor="userEmail">Email address</label>
+          <input
+            {...form.getFieldProps('userEmail')}
+            className="account-input"
+            id="userEmail"
+            type="email"
+            placeholder="you@company.com"
+            autoComplete="username"
+            autoCapitalize="none"
+            aria-invalid={Boolean(emailError)}
+            aria-describedby={emailError ? 'sign-in-email-error' : undefined}
+            required
+          />
+          {emailError && <p className="account-error" id="sign-in-email-error">{emailError}</p>}
         </div>
-      </div>
 
-
-      <div className='w-[400px] mx-auto h-max pb-5 mt-32 rounded-lg userCard border-2 border-white'>
-        <form onSubmit={handleSubmit}>
-          {/* div to take email input from user */}
-          <div className='w-full mt-5 px-5'>
-            <div className='text-white font-semibold text-xs pb-1 ps-0.5'><span>Email</span></div>
-            <input type="email" name="userEmail" id="userEmail" value={values.userEmail} className='rounded-lg px-2 bg-white h-8 w-full placeholder:text-black placeholder:font-semibold text-black' placeholder='Email' onChange={handleChange} onBlur={handleBlur} />
-            <div className='text-red-700 font-semibold'><small>{touched.userEmail && errors.userEmail}</small></div>
+        <div className="account-field">
+          <div className="account-field-heading">
+            <label className="account-label" htmlFor="userPassword">Password</label>
+            <Link className="account-link" to={APP_ROUTES.FORGOT_PASSWORD}>Forgot password?</Link>
           </div>
-
-          {/* div to take password input from user */}
-          <div className='w-full mt-4 px-5 relative'>
-            <div className='text-white font-semibold text-xs pb-1 ps-0.5'><span>Password</span></div>
-            {passwdEye === 0 ? <div className='absolute right-0 pe-10 text-black mt-2 hover:cursor-pointer'><VscEyeClosed onClick={showHidePassword} /></div>
-              :
-              <div className='absolute right-0 pe-10 text-black mt-2 hover:cursor-pointer'><VscEye onClick={showHidePassword} /></div>
-            }
-            <input type="password" name="userPassword" id="userPassword" value={values.userPassword} className='rounded-lg px-2 bg-white h-8 w-full placeholder:text-black placeholder:font-semibold text-black' placeholder='Password' onChange={handleChange} onBlur={handleBlur} />
-            <div className='text-red-700 font-semibold'><small>{touched.userPassword && errors.userPassword}</small></div>
+          <div className="account-password">
+            <input
+              {...form.getFieldProps('userPassword')}
+              className="account-input"
+              id="userPassword"
+              type={showPassword ? 'text' : 'password'}
+              placeholder="Enter your password"
+              autoComplete="current-password"
+              aria-invalid={Boolean(passwordError)}
+              aria-describedby={passwordError ? 'sign-in-password-error' : undefined}
+              required
+            />
+            <button
+              className="account-password-toggle"
+              type="button"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              aria-controls="userPassword"
+              onClick={() => setShowPassword((visible) => !visible)}
+            >
+              {showPassword ? <FiEyeOff aria-hidden="true" /> : <FiEye aria-hidden="true" />}
+            </button>
           </div>
+          {passwordError && <p className="account-error" id="sign-in-password-error">{passwordError}</p>}
+        </div>
 
-          <div className='mt-5 hover:text-blue-700 px-6 hover:cursor-pointer hover:underline'>
-            <Link to='/forget-password'>Forgot Password ?</Link>
-          </div>
+        <button className="account-primary" type="submit" disabled={form.isSubmitting}>
+          {form.isSubmitting ? 'Signing in…' : 'Sign in'}
+          {!form.isSubmitting && <FiArrowRight aria-hidden="true" />}
+        </button>
+      </form>
 
-          {/* log-in button */}
-          <div className='mt-5 w-max mx-auto'>
-            <Button placeholder={'logIn'} color="green" type='submit'>log-in</Button>
-          </div>
-        </form>
-      </div>
-
-      <ToastContainer />
-    </div>
-  )
+      <p className="account-note">
+        <strong>Need an account?</strong>
+        Ask your admin vendor or super vendor to create one using your email address.
+      </p>
+    </AccountLayout>
+  );
 }

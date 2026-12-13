@@ -1,215 +1,180 @@
-import React, { useEffect, useState } from 'react'
-import Table from '@mui/material/Table'
-import {
-  Paper,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow
-} from '@mui/material'
-import { Spinner, Button } from '@material-tailwind/react'
-import { getRequest } from '../../Service/Service'
-import { TableTypes, VendorData } from '../../Types/Types'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react';
+import { FiAlertCircle, FiArrowRight, FiInbox, FiPackage } from 'react-icons/fi';
+import { getUserRoleLabel } from '../../constants/roles';
+import { getRequest } from '../../Service/Service';
 
-const PrintTable = <T,>({
-  endPoint,
-  reApiCall,
-  setData,
-  controllers
-}: TableTypes<T>) => {
-  const navigate = useNavigate()
+export type TableAction = 'edit' | 'delete' | 'request' | 'accept' | 'reject';
 
-  useEffect(() => {
-    if (!localStorage.getItem('token')) {
-      navigate('/')
-    }
+const columnLabels = {
+    productName: 'Product',
+    productQuantity: 'Quantity',
+    productPrice: 'Unit price',
+    email: 'Email',
+    firstName: 'First name',
+    lastName: 'Last name',
+    country: 'Country',
+    city: 'City',
+    role: 'Role',
+    status: 'Status',
+};
 
-  }, [])
+export const stockColumns = ['productName', 'productQuantity', 'productPrice'] as const;
+export const requestColumns = [...stockColumns, 'status'] as const;
+export const vendorColumns = ['firstName', 'lastName', 'email', 'role', 'country', 'city'] as const;
 
-  useEffect(() => {
-    if (endPoint.length) {
-      getTableData()
-    }
+const actionLabels: Record<TableAction, string> = {
+    edit: 'Edit',
+    delete: 'Delete',
+    request: 'Request',
+    accept: 'Accept',
+    reject: 'Reject',
+};
 
-  }, [endPoint.length > 0])
+type Column = keyof typeof columnLabels;
 
-  useEffect(() => {
-    if (reApiCall === 1) {
-      getTableData()
-    }
-
-  }, [reApiCall])
-
-  const [spinner, setSpinner] = useState<number>(0)
-  const [tableData, setTableData] = useState<Array<VendorData>>([])
-  const [noData, setNoData] = useState<number>(0)
-
-  const getTableData = () => {
-    setNoData(0)
-    setSpinner(1)
-    getRequest(`${endPoint}`)
-      .then(res => {
-        if (res.message?.length > 0) {
-          setTableData(res?.message)
-        } else {
-          setTableData([])
-          setNoData(1)
-        }
-        setSpinner(0)
-      })
-      .catch(err => {
-        console.log(err)
-      })
-  }
-
-  const findTableKeys = (e: string) => {
-    switch (e) {
-      case '_id':
-        return 'S.no'
-
-      case 'productName':
-        return 'Product Name'
-
-      case 'productQuantity':
-        return 'Product Quantity'
-
-      case 'productPrice':
-        return 'Product Price'
-
-      case 'email':
-        return 'Email'
-
-      case 'firstName':
-        return 'First Name'
-
-      case 'lastName':
-        return 'Last Name'
-
-      case 'country':
-        return 'Country'
-
-      case 'city':
-        return 'City'
-
-      case 'role':
-        return 'Role'
-
-      default:
-        return e
-    }
-  }
-
-  // Function for delete the stock data
-  const getDataForDelete = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const id = (e.target as HTMLButtonElement)?.id
-    const data = tableData.find(e => e._id === id)
-    const value = (e.target as HTMLButtonElement)?.value
-    if (data) {
-      setData({ ...data, status: value } as T);
-    }
-  }
-
-  // Function to get the data for edit
-  const editData = (e: React.MouseEvent<HTMLButtonElement>) => {
-    const id = (e.target as HTMLButtonElement)?.id
-    const data = tableData.find(e => e._id === id)
-    const value = (e.target as HTMLButtonElement)?.value
-    if (data) {
-      setData({ ...data, status: value } as T)
-    }
-  }
-
-  const buttonColor = (k: string) => {
-    switch (k) {
-      case 'edit':
-        return 'green'
-
-      case 'delete':
-        return 'red'
-
-      case 'accept':
-        return 'green'
-
-      case 'reject':
-        return 'red'
-
-      default:
-        return 'green'
-    }
-  }
-
-  return (
-    <div className="h-full w-full">
-      {/* {tableData.length > 0 ? ( */}
-      <div className={`${tableData?.length === 0 ? 'hidden' : ''}`}>
-        {tableData?.length > 0 && <TableContainer component={Paper} style={{ backgroundColor: 'transparent' }}>
-          <Table>
-            <TableHead>
-              <TableRow>
-                {Object.keys(tableData[0]).map((d, j) => {
-                  return (
-                    <TableCell key={++j} sx={{ border: 2, borderColor: 'white' }} align="center">
-                      <span className="text-xl font-semibold text-white">
-                        {findTableKeys(d)}
-                      </span>
-                    </TableCell>
-                  )
-                })}
-                {controllers?.length > 0 && <TableCell sx={{ border: 2, borderColor: 'white' }} align="center">
-                  <span className="text-xl font-semibold text-white">
-                    Controls
-                  </span>
-                </TableCell>}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {tableData.map((e, i) => {
-                return (
-                  <TableRow key={++i}>
-                    {Object.values(e).map((a, j) => {
-                      return (
-                        <TableCell key={++j} scope="row" align="center" sx={{ border: 2, borderColor: 'white' }}>
-                          <span className="text-lg text-white">
-                            {j === 0 ? ++i : (a as string)}
-                          </span>
-                        </TableCell>
-                      )
-                    })}
-                    {controllers?.length > 0 && <TableCell scope="row" align="center" sx={{ border: 2, borderColor: 'white' }} >
-                      <div className="flex justify-center w-max mx-auto">
-                        {controllers.map((k: string, h: number) => {
-                          return (
-                            <div className="me-3" key={++h}>
-                              <Button placeholder={k} color={buttonColor(k)} id={e._id}
-                                onClick={e => k === 'delete' ? getDataForDelete(e) : editData(e)} value={k}>
-                                {k}
-                              </Button>
-                            </div>
-                          )
-                        })}
-                      </div>
-                    </TableCell>}
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
-        </TableContainer>}
-      </div>
-      {/* ) : ( */}
-      <div className="w-max mx-auto">
-        {spinner === 1 && <Spinner className="h-8 w-8 text-white " />}
-        {(noData === 1 && tableData?.length === 0) && (
-          <div className="w-max mx-auto mt-5 text-2xl font-semibold text-white p-3">
-            No Data Available
-          </div>
-        )}
-      </div>
-      {/* )} */}
-    </div>
-  )
+interface InventoryTableProps<T> {
+    endpoint: string;
+    refresh: number;
+    columns: readonly (keyof T & Column)[];
+    controls?: readonly TableAction[];
+    onAction?: (row: T, action: TableAction) => void;
+    busy?: boolean;
+    emptyState?: { title: string; description?: string };
 }
 
-export default PrintTable
+const isNumericColumn = (column: Column) => column === 'productQuantity' || column === 'productPrice';
+
+function renderCell(column: Column, value: string) {
+    if (column === 'status' && value) {
+        const status = value.toLowerCase();
+        return <span className="workspace-badge" data-status={status}>{status[0].toUpperCase() + status.slice(1)}</span>;
+    }
+    return column === 'role' && value ? getUserRoleLabel(value) : value;
+}
+
+export default function InventoryTable<T extends { _id: string }>({
+    endpoint, refresh, columns, controls = [], onAction, busy = false,
+    emptyState = { title: 'No records to display' },
+}: InventoryTableProps<T>) {
+    const [rows, setRows] = useState<T[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [retry, setRetry] = useState(0);
+
+    useEffect(() => {
+        const controller = new AbortController();
+
+        const loadRows = async () => {
+            setLoading(true);
+            setError('');
+            try {
+                const response = await getRequest<T[]>(endpoint, { signal: controller.signal });
+                if (controller.signal.aborted) return;
+                if (response.ok && Array.isArray(response.data)) {
+                    setRows(response.data);
+                } else {
+                    setError(response.message || 'Could not load this table.');
+                }
+            } catch {
+                if (!controller.signal.aborted) setError('Could not reach the inventory API.');
+            } finally {
+                if (!controller.signal.aborted) setLoading(false);
+            }
+        };
+
+        void loadRows();
+        return () => controller.abort();
+    }, [endpoint, refresh, retry]);
+
+    if (loading) {
+        return (
+            <div className="workspace-empty" role="status">
+                <span className="workspace-empty-icon"><FiPackage aria-hidden="true" /></span>
+                <strong>Loading records…</strong>
+            </div>
+        );
+    }
+    if (error) {
+        return (
+            <div className="workspace-empty">
+                <span className="workspace-empty-icon"><FiAlertCircle aria-hidden="true" /></span>
+                <div>
+                    <p role="alert">{error}</p>
+                    <button type="button" className="workspace-button" onClick={() => setRetry((value) => value + 1)}>
+                        Retry
+                    </button>
+                </div>
+            </div>
+        );
+    }
+    if (!rows.length) {
+        return (
+            <div className="workspace-empty">
+                <span className="workspace-empty-icon"><FiInbox aria-hidden="true" /></span>
+                <div>
+                    <strong>{emptyState.title}</strong>
+                    {emptyState.description && <p>{emptyState.description}</p>}
+                </div>
+            </div>
+        );
+    }
+
+    const stockTable = columns.some(column => column === 'productName');
+
+    return (
+        <div className="workspace-table-frame">
+            <table className={stockTable ? 'workspace-table workspace-table--stock' : 'workspace-table'}>
+                <thead>
+                    <tr>
+                        {columns.map(column => (
+                            <th key={column} scope="col" className={isNumericColumn(column) ? 'workspace-cell-number' : undefined}>
+                                {columnLabels[column]}
+                            </th>
+                        ))}
+                        {controls.length > 0 && <th scope="col" className="workspace-action-column">Actions</th>}
+                    </tr>
+                </thead>
+                <tbody>
+                    {rows.map(row => (
+                        <tr key={row._id}>
+                            {columns.map(column => {
+                                const value = String(row[column] ?? '');
+                                return column === 'productName' ? (
+                                    <th key={column} scope="row">
+                                        <span className="workspace-table-item">
+                                            <span className="workspace-item-icon"><FiPackage aria-hidden="true" /></span>
+                                            {value}
+                                        </span>
+                                    </th>
+                                ) : (
+                                    <td key={column} className={isNumericColumn(column) ? 'workspace-cell-number' : undefined}>
+                                        {renderCell(column, value)}
+                                    </td>
+                                );
+                            })}
+                            {controls.length > 0 && (
+                                <td>
+                                    <div className="workspace-table-actions">
+                                        {controls.map(action => (
+                                            <button
+                                                key={action}
+                                                type="button"
+                                                className="workspace-table-button"
+                                                data-action={action}
+                                                onClick={() => onAction?.(row, action)}
+                                                disabled={busy}
+                                            >
+                                                {actionLabels[action]}
+                                                {action === 'request' && <FiArrowRight aria-hidden="true" />}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </td>
+                            )}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    );
+}

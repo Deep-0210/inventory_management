@@ -1,246 +1,237 @@
-import React, { useEffect, useState } from "react";
-import PrintTable from "./Table";
-import Header from "../Header/Header";
-import { Button } from "@material-tailwind/react";
-import { useFormik } from "formik";
-import * as yup from "yup";
-import { EditStockData, UserStock } from "../../Types/Types";
-import { useNavigate } from "react-router-dom";
-import { postRequest, putRequest } from "../../Service/Service";
-import ConfirmationModal from "../ConfirmationModal/ConfirmationModal";
-import Message from "../TostMessage/Message";
+import { useState } from 'react';
+import { FiCheck, FiPackage, FiPlus, FiX } from 'react-icons/fi';
+import { useFormik } from 'formik';
+import * as yup from 'yup';
+import { API_ENDPOINTS } from '../../constants/apiEndpoints';
+import { useToast } from '../../hooks/useToast';
+import { patchRequest, postRequest } from '../../Service/Service';
+import { EditStockData, UserStock } from '../../Types/Types';
+import ConfirmationModal from '../ConfirmationModal/ConfirmationModal';
+import InventoryTable, { stockColumns } from './Table';
 
-const AddStock = () => {
-    const navigate = useNavigate();
+const emptyStock: UserStock = { productName: '', productQuantity: '', productPrice: '' };
+const stockSchema = yup.object({
+    productName: yup.string().trim().max(120, 'Use 120 characters or fewer').required('Enter a product name'),
+    productQuantity: yup.number().typeError('Enter a whole quantity')
+        .integer('Enter a whole quantity')
+        .positive('Enter a positive whole quantity')
+        .max(Number.MAX_SAFE_INTEGER, 'Quantity is too large')
+        .required('Enter a quantity'),
+    productPrice: yup.string().required('Enter a price')
+        .matches(/^\d+(\.\d{1,2})?$/, 'Enter a price with up to two decimal places')
+        .test('positive', 'Enter a price greater than zero', (price) => Number(price) > 0),
+});
 
-    const [successMessage, setSuccessMessage] = useState<string>("");
-    const [errorMessage, setErrorMessage] = useState<string>("");
+export default function AddStock() {
+    const { showSuccess, showError } = useToast();
+    const [refresh, setRefresh] = useState(0);
+    const [editingId, setEditingId] = useState<string>();
+    const [stockToDelete, setStockToDelete] = useState<EditStockData>();
+    const isEditMode = Boolean(editingId);
 
-    // useEffect to check token if not then will redirect to logIn page
-    useEffect(() => {
-        const token = localStorage.getItem("token");
-        if (token === "") {
-            navigate("/");
-        }
-    }, []);
+    const { handleSubmit, handleBlur, handleChange, errors, touched, values, resetForm, isSubmitting } =
+        useFormik<UserStock>({
+            initialValues: emptyStock,
+            validationSchema: stockSchema,
+            onSubmit: async (values) => {
+                const stock = { ...values, productName: values.productName.trim() };
+                try {
+                    const response = editingId
+                        ? await patchRequest(API_ENDPOINTS.STOCK_ITEM(editingId), stock)
+                        : await postRequest(API_ENDPOINTS.ADD_STOCK, stock);
+                    if (!response.ok) {
+                        showError(response.message || 'Could not save the stock item');
+                        return;
+                    }
 
-    // validation schema for validate add schema data
-    const validateAddStockData = yup.object({
-        productName: yup.string().required("* Product Name is required field"),
-        productQuantity: yup
-            .string()
-            .required("* Product Quantity is required field"),
-        productPrice: yup.string().required("* Product Price is required field"),
-    });
+                    showSuccess(editingId ? 'Stock updated successfully' : 'Stock added successfully');
+                    setEditingId(undefined);
+                    resetForm({ values: emptyStock });
+                    setRefresh((value) => value + 1);
+                } catch {
+                    showError('Could not reach the inventory API');
+                }
+            },
+        });
 
-    // formik for store data
-    const { handleSubmit, handleBlur, handleChange, errors, touched, values, resetForm, setValues } = useFormik({
-        initialValues: { productName: "", productQuantity: "", productPrice: "" },
-        validationSchema: validateAddStockData,
-        onSubmit: (values: UserStock) => {
-            if (data.productName !== "" && data?.status === "edit") {
-                updateStockData(values);
-            } else {
-                submitAddStock(values);
-            }
-        },
-    });
-
-    // Function for api call of addStock data
-    const [reApiCall, setReApiCall] = useState<number>(0);
-    const submitAddStock = (value: UserStock) => {
-        postRequest("addStock", JSON.stringify(value))
-            .then(() => {
-                setReApiCall(1);
-                resetForm();
-                setSuccessMessage("Stock Added Successfully!!");
-                setTimeout(() => {
-                    setSuccessMessage("")
-                    setReApiCall(0);
-                }, 500)
-            })
-            .catch((err) => {
-                console.log(err);
-                setErrorMessage("Something Went Wrong!!");
-                setTimeout(() => {
-                    setErrorMessage("")
-                }, 500)
-            });
+    const handleCancelEdit = () => {
+        setEditingId(undefined);
+        resetForm({ values: emptyStock });
     };
 
-    const [data, setData] = useState<EditStockData>({
-        _id: "",
-        productName: "",
-        productPrice: "",
-        productQuantity: "",
-        status: ""
-    });
-    // useEffect for set the edit data
-    useEffect(() => {
-        if (data?.productName !== "" && data?.status === "edit") {
-            setValues(data);
-        }
-
-    }, [data]);
-
-    // Function for update stock data
-    const updateStockData = (value: UserStock) => {
-        const stockData = {
-            id: data._id,
-            ...value,
-        };
-
-        putRequest("updateStockData", JSON.stringify(stockData))
-            .then(() => {
-                resetForm();
-                setReApiCall(1);
-                setData({
-                    _id: "",
-                    productName: "",
-                    productPrice: "",
-                    productQuantity: "",
-                    status: ""
-                });
-                setSuccessMessage("Stock Updated Successfully!!");
-                setTimeout(() => {
-                    setReApiCall(0);
-                    setSuccessMessage("")
-                }, 500)
-            })
-            .catch((err) => {
-                setErrorMessage("")
-                console.log(err);
-                setErrorMessage("Something Went Wrong!!");
-            });
-    };
-
-    // useEffect for the set bg height and width
-    const [width, setWidth] = useState<number>(window.innerWidth);
-    const [height, setHeight] = useState<number>(window.innerHeight);
-    useEffect(() => {
-        setHeight(window.innerHeight);
-        setWidth(window.innerWidth);
-
-    }, [window.innerHeight, window.innerWidth]);
-
-    const [id, setId] = useState<string>("");
-    // function to reset confirmation modal value
-    const [openConfirmationModal, setOpenConfirmationModal] = useState<number>(0);
-    const resetConfirmationModal = (e: number | string) => {
-        if (e === 1) {
-            setReApiCall(1);
-            setSuccessMessage("Stock Deleted Successfully!!");
-            setTimeout(() => {
-                setReApiCall(0);
-                setSuccessMessage("")
-            }, 500)
-        }
-        if (e === 2) {
-            setErrorMessage("Something Went Wrong!!");
-            setTimeout(() => {
-                setErrorMessage("")
-            }, 500)
-        }
-        setOpenConfirmationModal(0);
-        resetForm();
-    };
-
-    // useEffect to open confirmation modal and set id for delete api call
-    useEffect(() => {
-        if (data?._id && data?.status === "delete") {
-            setOpenConfirmationModal(1);
-            setId(data?._id);
-        }
-    }, [data]);
+    const nameError = touched.productName && errors.productName;
+    const quantityError = touched.productQuantity && errors.productQuantity;
+    const priceError = touched.productPrice && errors.productPrice;
 
     return (
-        <>
-            <div className="signUpCard text-white overflow-y-scroll" style={{ height: height, width: width }}>
+        <div className="workspace-requests">
+            <section className="workspace-hero" aria-labelledby="inventory-workspace-title">
                 <div>
-                    <Header />
+                    <h1 id="inventory-workspace-title">Inventory</h1>
+                    <p>Add stock items, adjust quantities and unit prices, or remove products from your catalog.</p>
+                </div>
+            </section>
+
+            {/* Stock Form Card */}
+            <section className="workspace-card" aria-labelledby="stock-form-title">
+                <div className="workspace-card-header">
+                    <span className="workspace-card-icon"><FiPackage aria-hidden="true" /></span>
+                    <div>
+                        <h2 id="stock-form-title">{isEditMode ? 'Update stock item' : 'Add stock item'}</h2>
+                        <p>
+                            {isEditMode
+                                ? 'Adjust the product name, quantity, or unit price and save your changes.'
+                                : 'Create a new product entry so your vendors can request it.'}
+                        </p>
+                    </div>
                 </div>
 
-                <div className="w-[320px] border border-white rounded-lg mx-auto p-5 my-10">
-                    <form onSubmit={handleSubmit}>
-                        <div>
-                            <div className="text-white my-1">Product Name</div>
+                <form className="workspace-stock-form" onSubmit={handleSubmit} noValidate>
+                    <div className="workspace-form-grid">
+                        <div className="workspace-request-field">
+                            <label htmlFor="productName">Product name</label>
                             <input
                                 type="text"
                                 id="productName"
                                 name="productName"
                                 value={values.productName}
-                                className="w-full h-8 rounded-lg mx-auto placeholder:text-black placeholder:font-semibold text-black ps-2 border border-white"
+                                placeholder="e.g. Wireless Mouse"
+                                disabled={isSubmitting}
+                                aria-invalid={Boolean(nameError)}
+                                aria-describedby={nameError ? 'product-name-error' : undefined}
                                 onChange={handleChange}
                                 onBlur={handleBlur}
+                                required
                             />
-                            <div className="text-red-700 font-semibold">
-                                <small>{touched.productName && errors.productName}</small>
-                            </div>
+                            {nameError && (
+                                <p id="product-name-error" className="workspace-request-error" role="alert">
+                                    {errors.productName}
+                                </p>
+                            )}
                         </div>
 
-                        <div className="my-5">
-                            <div className="text-white my-1">Product Quantity</div>
+                        <div className="workspace-request-field">
+                            <label htmlFor="productQuantity">Quantity</label>
                             <input
                                 type="text"
+                                inputMode="numeric"
                                 id="productQuantity"
                                 name="productQuantity"
                                 value={values.productQuantity}
-                                className="w-full h-8 border border-white rounded-lg mx-auto placeholder:text-black placeholder:font-semibold text-black ps-2"
+                                placeholder="e.g. 100"
+                                disabled={isSubmitting}
+                                aria-invalid={Boolean(quantityError)}
+                                aria-describedby={quantityError ? 'product-quantity-error' : undefined}
                                 onBlur={handleBlur}
                                 onChange={handleChange}
+                                required
                             />
-                            <div className="text-red-700 font-semibold">
-                                <small>
-                                    {touched.productQuantity && errors.productQuantity}
-                                </small>
-                            </div>
+                            {quantityError && (
+                                <p id="product-quantity-error" className="workspace-request-error" role="alert">
+                                    {errors.productQuantity}
+                                </p>
+                            )}
                         </div>
 
-                        <div className="my-5">
-                            <div className="text-white my-1">Product Price</div>
+                        <div className="workspace-request-field">
+                            <label htmlFor="productPrice">Unit price</label>
                             <input
                                 type="text"
+                                inputMode="decimal"
                                 id="productPrice"
                                 name="productPrice"
                                 value={values.productPrice}
-                                className="w-full h-8 border border-white rounded-lg mx-auto placeholder:text-black placeholder:font-semibold text-black ps-2"
+                                placeholder="e.g. 29.99"
+                                disabled={isSubmitting}
+                                aria-invalid={Boolean(priceError)}
+                                aria-describedby={priceError ? 'product-price-error' : undefined}
                                 onBlur={handleBlur}
                                 onChange={handleChange}
+                                required
                             />
-                            <div className="text-red-700 font-semibold">
-                                <small>{touched.productPrice && errors.productPrice}</small>
-                            </div>
+                            {priceError && (
+                                <p id="product-price-error" className="workspace-request-error" role="alert">
+                                    {errors.productPrice}
+                                </p>
+                            )}
                         </div>
+                    </div>
 
-                        <div className="mt-5 w-max mx-auto">
-                            <Button placeholder={"addStock"} color="green" type="submit">{`${data.productName !== "" && data?.status === "edit" ? "Update Stock" : "+ Add Stock"}`}</Button>
-                        </div>
-                    </form>
+                    <div className="workspace-form-actions">
+                        {isEditMode && (
+                            <button
+                                type="button"
+                                className="workspace-button"
+                                onClick={handleCancelEdit}
+                                disabled={isSubmitting}
+                            >
+                                <FiX aria-hidden="true" /> Cancel
+                            </button>
+                        )}
+                        <button
+                            type="submit"
+                            className="workspace-button workspace-button--primary"
+                            disabled={isSubmitting}
+                        >
+                            {isSubmitting ? (
+                                'Saving…'
+                            ) : isEditMode ? (
+                                <>
+                                    <FiCheck aria-hidden="true" /> Update stock
+                                </>
+                            ) : (
+                                <>
+                                    <FiPlus aria-hidden="true" /> Add stock
+                                </>
+                            )}
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            {/* Inventory Table */}
+            <section className="workspace-card" aria-labelledby="current-inventory-title">
+                <div className="workspace-card-header">
+                    <span className="workspace-card-icon"><FiPackage aria-hidden="true" /></span>
+                    <div>
+                        <h2 id="current-inventory-title">Current inventory</h2>
+                        <p>Review your catalog, edit item details, or remove products.</p>
+                    </div>
                 </div>
+                <InventoryTable<EditStockData>
+                    endpoint={API_ENDPOINTS.GET_STOCK_DATA}
+                    refresh={refresh}
+                    columns={stockColumns}
+                    controls={['edit', 'delete']}
+                    busy={isSubmitting}
+                    emptyState={{
+                        title: 'No inventory items yet',
+                        description: 'Add your first product above to make it available in your catalog.',
+                    }}
+                    onAction={({ _id, productName, productPrice, productQuantity }, action) => {
+                        if (action === 'edit') {
+                            setEditingId(_id);
+                            resetForm({ values: { productName, productPrice, productQuantity } });
+                        }
+                        if (action === 'delete') setStockToDelete({ _id, productName, productPrice, productQuantity });
+                    }}
+                />
+            </section>
 
-                <div>
-                    <PrintTable
-                        endPoint="getStockData"
-                        reApiCall={reApiCall}
-                        setData={setData}
-                        controllers={["edit", "delete"]}
-                    />
-                </div>
-            </div>
-
-            <ConfirmationModal
-                openConfirmationModal={openConfirmationModal}
-                resetConfirmationModal={resetConfirmationModal}
-                deleteEndPoint={"removeStockData"}
-                id={id}
-                title={"Delete Stock"}
-                message={`Are you sure want to remove "${data?.productName}" from stock`}
-            />
-
-            {/* {(successMessage?.length > 0 || errorMessage?.length > 0) && <Message successMessage={successMessage} errorMessage={errorMessage} />} */}
-            <Message successMessage={successMessage} errorMessage={errorMessage} />
-        </>
+            {stockToDelete && (
+                <ConfirmationModal
+                    endpoint={API_ENDPOINTS.STOCK_ITEM(stockToDelete._id)}
+                    title="Delete stock item"
+                    message={`Remove "${stockToDelete.productName}" from your inventory catalog?`}
+                    onClose={() => setStockToDelete(undefined)}
+                    onDeleted={() => {
+                        if (editingId === stockToDelete._id) handleCancelEdit();
+                        showSuccess('Stock deleted successfully');
+                        setStockToDelete(undefined);
+                        setRefresh((value) => value + 1);
+                    }}
+                />
+            )}
+        </div>
     );
-};
-
-export default AddStock;
+}

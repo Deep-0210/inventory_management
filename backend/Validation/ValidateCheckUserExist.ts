@@ -1,18 +1,15 @@
-import joi from 'joi'
+import joi from 'joi';
 
-export const validateUserCredentials = (data: object) => {
-    const validateData = joi.object({
-        email: joi.string().email().required(),
-        password: joi.string().min(6).required().pattern(/[0-9]/).pattern(/[a-z]/).pattern(/[A-Z]/).pattern(/[^\w]/)
-    });
+const email = joi.string().email({ tlds: false }).required();
+const emailSchema = joi.object({ email });
+const loginSchema = joi.object({ email, password: joi.string().required() });
+const newPasswordSchema = loginSchema.keys({
+    password: joi.string().min(6).max(72, 'utf8').required()
+        .pattern(/[0-9]/).pattern(/[a-z]/).pattern(/[A-Z]/).pattern(/[^\w]/),
+});
+const otpSchema = joi.string().pattern(/^\d{6}$/).required();
 
-    return validateData.validate(data)
-}
-
-export const validateEmail = (data: object) => {
-    const validateEmail = joi.object({
-        email: joi.string().email({ tlds: false }).required(),
-    });
-
-    return validateEmail.validate(data)
-}
+export const validateEmail = (data: object) => emailSchema.validate(data);
+export const validateLogin = (data: object) => loginSchema.validate(data);
+export const validateUserCredentials = (data: object) => newPasswordSchema.validate(data);
+export const validateOtp = (otp: unknown) => otpSchema.validate(otp);

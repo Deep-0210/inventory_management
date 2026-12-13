@@ -1,153 +1,111 @@
-import React, { useEffect, useState } from 'react'
-import UserImage from '../Images/userImage.webp'
-import { Button } from '@material-tailwind/react'
-import { useNavigate, Link } from 'react-router-dom'
-import { RootState } from '../../Types/Types'
-import { useDispatch, useSelector } from 'react-redux'
-import { getRequest } from '../../Service/Service'
-import { logInUserAction } from '../../Store/Index'
-import SignUp from '../UserSignUp/SignUp'
-import RegisterUserData from '../UserRegistration/RegisterUserData'
-import Message from '../TostMessage/Message'
+import { useState } from 'react';
+import { FiBox, FiClipboard, FiLogOut, FiPackage, FiUser, FiUserPlus, FiUsers } from 'react-icons/fi';
+import { Link, NavLink } from 'react-router-dom';
+import { API_ENDPOINTS } from '../../constants/apiEndpoints';
+import { getUserRoleLabel } from '../../constants/roles';
+import { APP_ROUTES } from '../../constants/routes';
+import { useAuth } from '../../hooks/useAuth';
+import { useToast } from '../../hooks/useToast';
+import { getRequest } from '../../Service/Service';
+import { logInUserAction, useAppDispatch } from '../../Store/Index';
+import type { LogInUserData } from '../../Types/Types';
+import ThemeToggle from '../common/ThemeToggle';
+import RegisterUserData from '../UserRegistration/RegisterUserData';
+import SignUp from '../UserSignUp/SignUp';
 
-const Header = () => {
-  const navigate = useNavigate()
+export const Header = () => {
+    const dispatch = useAppDispatch();
+    const { user, isPrivileged, logout } = useAuth();
+    const { showSuccess, showError } = useToast();
+    const [openSignUpModal, setOpenSignUpModal] = useState(false);
+    const [openProfileModal, setOpenProfileModal] = useState(false);
+    const displayName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'Profile';
 
-  // Function for log-out user
-  const logOutUser = () => {
-    localStorage.removeItem('token')
-    navigate('/')
-  }
-
-  const dispatch = useDispatch()
-
-  const logInUserData = useSelector((state: RootState) => state.value[0])
-  console.log({ logInUserData })
-
-  const getLogInUserData = () => {
-    getRequest('user/logInUserData')
-      .then(res => {
-        if (res.data) {
-          dispatch(logInUserAction.logInUserData(res.data))
+    const refreshUser = async () => {
+        const token = localStorage.getItem('token');
+        try {
+            const response = await getRequest<LogInUserData>(API_ENDPOINTS.CURRENT_USER);
+            if (response.ok && response.data && token === localStorage.getItem('token')) {
+                dispatch(logInUserAction.logInUserData(response.data));
+            }
+        } catch {
+            showError('Could not refresh your profile');
         }
-      })
-      .catch(err => {
-        console.log(err)
-      })
-  }
+    };
 
-  // useEffect to get logIn user data and store in store
-  useEffect(() => {
-    getLogInUserData()
+    const handleProfileSaved = () => {
+        showSuccess('Profile updated successfully');
+        setOpenProfileModal(false);
+        void refreshUser();
+    };
 
-  }, [])
+    return (
+        <header className="workspace-header">
+            <div className="workspace-container workspace-header-inner">
+                <Link className="workspace-brand" to={APP_ROUTES.REQUEST_STOCK}>
+                    <span className="workspace-brand-mark"><FiBox aria-hidden="true" /></span>
+                    <span>
+                        <strong>Deep Inventory</strong>
+                        <small>Inventory Management Portal</small>
+                    </span>
+                </Link>
 
-  // Function to set value for open modal
-  const [openModal, setOpenModal] = useState<number>(0)
-  const openSignUpModal = () => {
-    setOpenModal(1)
-  }
+                <nav aria-label="Main navigation" className="workspace-nav">
+                    <NavLink to={APP_ROUTES.REQUEST_STOCK} className="workspace-nav-link">
+                        <FiClipboard aria-hidden="true" /> Request stock
+                    </NavLink>
 
-  const [openRegisterDataModal, setOpenRegisterDataModal] = useState<number>(0)
-  const openRegisterModal = () => {
-    setOpenRegisterDataModal(2)
-  }
+                    {isPrivileged && (
+                        <>
+                            <NavLink to={APP_ROUTES.ADD_STOCK} className="workspace-nav-link">
+                                <FiPackage aria-hidden="true" /> Inventory
+                            </NavLink>
+                            <NavLink to={APP_ROUTES.VENDOR_LIST} className="workspace-nav-link">
+                                <FiUsers aria-hidden="true" /> Vendors
+                            </NavLink>
+                        </>
+                    )}
+                </nav>
 
-  const [successMessage, setSuccessMessage] = useState<string>('')
-  const [errorMessage, setErrorMessage] = useState<string>('')
+                <div className="workspace-account">
+                    <ThemeToggle />
+                    {isPrivileged && (
+                        <button
+                            type="button"
+                            className="workspace-header-action"
+                            onClick={() => setOpenSignUpModal(true)}
+                            aria-label="Create user"
+                        >
+                            <FiUserPlus aria-hidden="true" /> <span>Create user</span>
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        className="workspace-profile"
+                        aria-label="View user profile"
+                        onClick={() => setOpenProfileModal(true)}
+                    >
+                        <span className="workspace-avatar"><FiUser aria-hidden="true" /></span>
+                        <span className="workspace-profile-details">
+                            <strong>{displayName}</strong>
+                            <small>{getUserRoleLabel(user?.role)}</small>
+                        </span>
+                    </button>
+                    <button type="button" className="workspace-header-action" aria-label="Log out" onClick={logout}>
+                        <FiLogOut aria-hidden="true" /> <span>Log out</span>
+                    </button>
+                </div>
+            </div>
 
-  // Function to reset open modal value and send the success message
-  const resetModalValue = (e: string | number) => {
-    if (e === 'updated') {
-      setSuccessMessage('Data Updated Successfully!!')
-      getLogInUserData()
-      setTimeout(() => {
-        setSuccessMessage('')
-        setOpenModal(0)
-      }, 4500)
-    }
+            <SignUp open={openSignUpModal} onClose={() => setOpenSignUpModal(false)} />
+            <RegisterUserData
+                targetUser={user ?? undefined}
+                open={openProfileModal}
+                onClose={() => setOpenProfileModal(false)}
+                onSaved={handleProfileSaved}
+            />
+        </header>
+    );
+};
 
-    if (e === 'error') {
-      setErrorMessage('Something Went Wrong!!')
-      setTimeout(() => {
-        setErrorMessage('')
-        setOpenModal(0)
-        setOpenRegisterDataModal(0)
-      }, 4500)
-    }
-
-    setOpenRegisterDataModal(0)
-  }
-
-  return (
-    <>
-      <div className="bg-transparent h-max w-full text-white py-5 px-5 flex justify-between align-middle">
-        <div className="flex justify-center items-center">
-          <div className="text-xl pe-3 cursor-pointer">
-            <Link to="/request-stock">Request Stock </Link>
-          </div>
-
-          {(logInUserData?.role === "superVendor" || logInUserData?.role === "adminVendor") && <div className="text-xl px-3 cursor-pointer">
-            <Link to="/add-stock">Add Stock</Link>
-          </div>}
-          {(logInUserData?.role.includes('superVendor') ||
-            logInUserData?.role.includes('adminVendor')) && (
-              <div className="text-xl px-3 cursor-pointer">
-                <Link to="/vendor-list">Vendor List</Link>
-              </div>
-            )}
-        </div>
-
-        <div className="flex">
-          <div className="pe-3">
-            <button onClick={openRegisterModal}>
-              <img
-                src={UserImage}
-                alt="userImage"
-                className="bg-white w-10 h-10 rounded-full p-2 cursor-pointer mx-auto"
-              />
-              <span className="text-sm">
-                Welcome, {logInUserData?.firstName} {logInUserData?.lastName}
-              </span>
-            </button>
-          </div>
-
-          <div className="px-3">
-            <Button placeholder={'log-out'} color="red" onClick={logOutUser}>
-              Log-out
-            </Button>
-          </div>
-
-          {(logInUserData?.role.includes('superVendor') ||
-            logInUserData?.role.includes('adminVendor')) && (
-              <div className="px-2">
-                <Button
-                  placeholder={'sign-up'}
-                  color="green"
-                  onClick={() => openSignUpModal()}
-                >
-                  Create-user
-                </Button>
-              </div>
-            )}
-        </div>
-      </div>
-      <SignUp openModal={openModal} resetModalValue={resetModalValue} />
-
-      {(successMessage?.length > 0 || errorMessage?.length > 0) && (
-        <Message
-          successMessage={successMessage?.length ? successMessage : ''}
-          errorMessage={errorMessage?.length ? errorMessage : ''}
-        />
-      )}
-
-      <RegisterUserData
-        userData={logInUserData}
-        openModal={openRegisterDataModal}
-        resetModalValue={resetModalValue}
-      />
-    </>
-  )
-}
-
-export default Header
+export default Header;

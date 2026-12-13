@@ -1,3 +1,5 @@
+import { escapeHtml } from '../Utils/escapeHtml';
+
 export const createProfile = (otp: string, firstName: string, lastName: string) => {
     return (`<!DOCTYPE html>
     <html lang="en">
@@ -181,18 +183,18 @@ export const createProfile = (otp: string, firstName: string, lastName: string) 
     
             <div class="mailText">
     
-                <div class="userName">This mail is regarding ${firstName} ${lastName},</div>
+                <div class="userName">This mail is regarding ${escapeHtml(firstName)} ${escapeHtml(lastName)},</div>
     
                 <div class="div2">
                     Thank you for signing up
                 </div>
     
                 <div class="div3">
-                    Enter this code to confirm ${firstName} ${lastName}'s account
+                    Enter this code to confirm ${escapeHtml(firstName)} ${escapeHtml(lastName)}'s account
                 </div>
     
                 <div class="OTPdiv">
-                    ${otp}
+                    ${escapeHtml(otp)}
                 </div>
     
                 <div class="div4">

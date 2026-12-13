@@ -1,23 +1,37 @@
-import mongoose, { Schema } from "mongoose";
+import mongoose, { Schema, Types } from 'mongoose';
 
-interface RequestedStock extends Document {
-    requestedId: Schema.Types.ObjectId
-    attendantId: Schema.Types.ObjectId
-    productName: string
-    productPrice: string
-    productQuantity: string
-    status: "pending" | "accepted" | "rejected";
+export interface IRequestedStock {
+    requestedId: Types.ObjectId;
+    attendantId: Types.ObjectId;
+    productName: string;
+    productPrice: string;
+    productQuantity: string;
+    status: 'pending' | 'accepted' | 'rejected' | 'Accepted' | 'Rejected';
 }
 
-const RequestStockSchema = new mongoose.Schema<RequestedStock>({
-    requestedId: { type: Schema.Types.ObjectId, ref: "userData", required: true },
-    attendantId: { type: Schema.Types.ObjectId, ref: "userData", required: true },
-    productName: { type: String, required: true },
-    productPrice: { type: String, required: true },
-    productQuantity: { type: String, required: true },
-    status: { type: String, required: true, enum: ['pending', 'accepted', 'rejected'] }
-},
+const RequestStockSchema = new mongoose.Schema<IRequestedStock>(
+    {
+        requestedId: { type: Schema.Types.ObjectId, ref: 'userData', required: true },
+        attendantId: { type: Schema.Types.ObjectId, ref: 'userData', required: true },
+        productName: { type: String, required: true, trim: true },
+        productPrice: { type: String, required: true },
+        productQuantity: { type: String, required: true },
+        status: {
+            type: String,
+            required: true,
+            enum: ['pending', 'accepted', 'rejected', 'Accepted', 'Rejected'],
+            default: 'pending',
+        },
+    },
     { timestamps: true }
 );
 
-export const RequestedStock = mongoose.model<RequestedStock>('requestedStock', RequestStockSchema);
+RequestStockSchema.index({ requestedId: 1, createdAt: -1 });
+RequestStockSchema.index({ attendantId: 1, status: 1, createdAt: -1 });
+
+export const RequestedStock = mongoose.model<IRequestedStock>(
+    'requestedStock',
+    RequestStockSchema
+);
+
+export default RequestedStock;

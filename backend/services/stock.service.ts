@@ -1,194 +1,148 @@
-import { Stock } from "../Models/stock.model";
-import { RequestedStock } from "../Models/stockRequest.model";
-import { User } from "../Models/user.model";
-import { SendRequestedStock, SendStockData, StockType } from "../types/stock.type";
-import { UserServiceType } from "../types/user.types";
-import { userMail } from "../services/mail.service";
-import { validateAddStockData } from "../Validation/ValidateNewStockData";
-import { SendStockResponse } from "../View/sendStockResponse";
+import { isObjectIdOrHexString } from 'mongoose';
+import { User } from '../Models/user.model';
+import { Stock } from '../Models/stock.model';
+import { RequestedStock } from '../Models/stockRequest.model';
+import { StockType } from '../types/stock.type';
+import { canManageVendors } from '../types/user.types';
+import { validateAddStockData } from '../Validation/ValidateNewStockData';
+import { SendStockResponse } from '../View/sendStockResponse';
+import { userMail } from './mail.service';
 
-export const getStockService = async (email: string): Promise<UserServiceType<Array<SendStockData> | string>> => {
-    try {
-        const vendorData = await User.findOne({ email });
+const stockFields = '_id productName productQuantity productPrice';
+const requestFields = '_id productName productQuantity productPrice status';
+const vendorNotFound = { status: 404, message: 'Vendor data not found' };
+const forbidden = { status: 403, message: 'You cannot manage stock for this account' };
+const stockNotFound = { status: 404, message: 'Stock item not found' };
 
-        if (!vendorData) {
-            return { status: 400, message: "Vendor data not found" };
-        }
+export async function getStockService(email: string) {
+    const vendor = await User.findOne({ email });
+    if (!vendor) return vendorNotFound;
 
-        const stockData = await Stock.find({ "vendorId": vendorData?._id }).select({ vendorId: 0, createdAt: 0, updatedAt: 0, __v: 0 });
-
-        return { status: 200, message: "Stock data fetched successfully", data: stockData };
-    } catch (error) {
-        return { status: 500, message: "Internal Server Error", data: error as string };
-    }
+    const data = await Stock.find({ vendorId: vendor._id }).select(stockFields).lean();
+    return { status: 200, message: 'Stock data fetched successfully', data };
 }
 
-export const getAdminStockService = async (email: string): Promise<UserServiceType<Array<SendStockData> | string>> => {
-    try {
-        const userData = await User.findOne({ email }).exec();
+export async function getAdminStockService(email: string) {
+    const vendor = await User.findOne({ email });
+    if (!vendor) return vendorNotFound;
 
-        if (!userData) {
-            return { status: 400, message: "Vendor data not found" };
-        }
-
-        const stockData = await Stock.find({ "vendorId": userData?.vendorRef }).select({ vendorId: 0, createdAt: 0, updatedAt: 0, __v: 0 });
-
-        const aggregateData = await Stock.aggregate([
-            {
-                $match: { vendorId: { $eq: userData?.vendorRef } }
-            },
-            {
-                $lookup: {
-                    from: "userdatas",
-                    localField: "vendorId",
-                    foreignField: "_id",
-                    as: "userData"
-                }
-            }
-        ]);
-
-        console.log(JSON.stringify(aggregateData, null, 2))
-
-        return { status: 200, message: "Admin stock data fetched successfully", data: stockData };
-    } catch (error) {
-        return { status: 500, message: "Internal Server Error", data: JSON.stringify(error, null, 2) };
-    }
+    const data = vendor.vendorRef && !vendor.vendorRef.equals(vendor._id)
+        ? await Stock.find({ vendorId: vendor.vendorRef }).select(stockFields).lean()
+        : [];
+    return { status: 200, message: 'Admin stock data fetched successfully', data };
 }
 
-export const getPendingStockRequestedDataService = async (email: string): Promise<UserServiceType<Array<SendRequestedStock> | string>> => {
-    try {
-        const userData = await User.findOne({ "email": email });
+async function getReceivedRequests(email: string, pending: boolean) {
+    const vendor = await User.findOne({ email });
+    if (!vendor) return vendorNotFound;
+    if (!canManageVendors(vendor.role)) return forbidden;
 
-        if (!userData) {
-            return { status: 400, message: "Vendor data not found" };
-        }
-
-        const requestedData = await RequestedStock.find({ "attendantId": userData?._id, "status": "pending" }).select({ createdAt: 0, updatedAt: 0, __v: 0, requestedId: 0, attendantId: 0 });
-
-        return { status: 200, message: "Pending Stock Data", data: requestedData };
-    } catch (error) {
-        return { status: 500, message: "Internal Server Error", data: error as string };
-    }
+    const status = pending ? 'pending' : { $in: ['accepted', 'rejected', 'Accepted', 'Rejected'] };
+    const data = await RequestedStock.find({ attendantId: vendor._id, status })
+        .select(requestFields).sort({ createdAt: -1 }).lean();
+    return { status: 200, message: pending ? 'Pending Stock Data' : 'Responded Stock Data', data };
 }
 
-export const getRespondedStockRequestedDataService = async (email: string): Promise<UserServiceType<Array<SendRequestedStock> | string>> => {
-    try {
-        const userData = await User.findOne({ "email": email });
+export const getPendingStockRequestedDataService = (email: string) => getReceivedRequests(email, true);
+export const getRespondedStockRequestedDataService = (email: string) => getReceivedRequests(email, false);
 
-        if (!userData) {
-            return { status: 400, message: "Vendor data not found" };
-        }
-
-        const respondedData = await RequestedStock.find({ "attendantId": userData?._id, status: { $in: ["Accepted", "Rejected"] } }).select({ createdAt: 0, updatedAt: 0, __v: 0, requestedId: 0, attendantId: 0 });
-
-        return { status: 200, message: "Responded Stock Data", data: respondedData };
-
-    } catch (error) {
-        return { status: 500, message: "Internal Server Error", data: JSON.stringify(error, null, 2) };
-    }
+function validateStockPayload(stock: Omit<StockType, 'email'>) {
+    const { error, value } = validateAddStockData(stock);
+    return {
+        error,
+        values: {
+            productName: value.productName,
+            productQuantity: String(value.productQuantity),
+            productPrice: String(value.productPrice),
+        },
+    };
 }
 
-export const addStockService = async ({ email, productName, productQuantity, productPrice }: StockType): Promise<UserServiceType<string>> => {
-    try {
+export async function addStockService({ email, ...stock }: StockType) {
+    const { error, values } = validateStockPayload(stock);
+    if (error) return { status: 400, message: error.message };
 
-        const isValidStockData = validateAddStockData({ productName, productQuantity, productPrice });
+    const vendor = await User.findOne({ email });
+    if (!vendor) return vendorNotFound;
+    if (!canManageVendors(vendor.role)) return forbidden;
 
-        if (isValidStockData.error) {
-            return { status: 400, message: isValidStockData.error.details[0].message };
-        }
-
-        const userData = await User.findOne({ "email": email });
-
-        if (!userData) {
-            return { status: 400, message: "Vendor data not found" };
-        }
-
-        const saveStockData = new Stock({ productName, productPrice, productQuantity, vendorId: userData?._id });
-        await saveStockData.save();
-
-        return { status: 200, message: "Stock added successfully" };
-
-    } catch (error) {
-        return { status: 500, message: "Internal Server Error", data: error as string };
-    }
+    await Stock.create({ ...values, vendorId: vendor._id });
+    return { status: 200, message: 'Stock added successfully' };
 }
 
-export const updateStockService = async ({ email, productName, productQuantity, productPrice, id }: StockType & { id: string }): Promise<UserServiceType<SendStockData | string>> => {
-    try {
-        const isValidStockData = validateAddStockData({ productName, productQuantity, productPrice });
+export async function updateStockService({ email, id, ...stock }: StockType & { id: unknown }) {
+    if (!isObjectIdOrHexString(id)) return { status: 400, message: 'Invalid stock ID' };
 
-        if (isValidStockData.error) {
-            return { status: 400, message: isValidStockData.error.details[0].message };
-        }
+    const { error, values } = validateStockPayload(stock);
+    if (error) return { status: 400, message: error.message };
 
-        const userData = await User.findOne({ "email": email });
+    const vendor = await User.findOne({ email });
+    if (!vendor) return vendorNotFound;
+    if (!canManageVendors(vendor.role)) return forbidden;
 
-        if (!userData) {
-            return { status: 400, message: "Vendor data not found" };
-        }
+    const data = await Stock.findOneAndUpdate(
+        { _id: id, vendorId: vendor._id }, values, { new: true, runValidators: true }
+    ).select(stockFields).lean();
+    if (!data) return stockNotFound;
 
-        const updatedStockData = await Stock.findByIdAndUpdate(id, { productName, productPrice, productQuantity }, { new: true }) as SendStockData;
-        return { status: 200, message: "Stock updated successfully", data: updatedStockData };
-    } catch (error) {
-        return { status: 500, message: "Internal Server Error", data: error as string };
-    }
+    return { status: 200, message: 'Stock updated successfully', data };
 }
 
-export const respondRequestedStockService = async ({ email, id, status }: { email: string, id: string, status: string }): Promise<UserServiceType<string>> => {
-    try {
-        const userData = await User.findOne({ "email": email });
-
-        if (!userData) {
-            return { status: 400, message: "Vendor data not found" };
-        }
-
-        const requestedData = await RequestedStock.findOne({ "_id": id });
-
-        if (!requestedData) {
-            return { status: 400, message: "Stock data not found" };
-        }
-
-        const subUserData = await User.findOne({ "_id": requestedData?.requestedId });
-
-        if (!subUserData) {
-            return { status: 400, message: "Requested user not found" };
-        }
-
-        const template = SendStockResponse(subUserData?.firstName, subUserData?.lastName, requestedData?.productName, requestedData?.productPrice, requestedData?.productQuantity, status + 'ed');
-
-        const mail = await userMail(subUserData?.email, userData?.email, template, `Stock response from ${userData?.firstName} ${userData?.lastName}`);
-
-        if (!mail.response) {
-            return { status: 500, message: "Fail to send message" };
-        }
-
-        const respondedData = new RequestedStock({
-            requestedId: requestedData?.requestedId?.toString(),
-            attendantId: requestedData?.attendantId?.toString(),
-            productName: requestedData?.productName,
-            productPrice: requestedData?.productPrice,
-            productQuantity: requestedData?.productQuantity,
-            status: status + 'ed'
-        });
-
-        await respondedData.save();
-        return { status: 200, message: "Stock request sent successfully" };
-    } catch (error) {
-        return { status: 500, message: "Internal Server Error", data: error as string };
-    }
+interface ResponseInput {
+    email: string;
+    id: unknown;
+    status: unknown;
 }
 
-export const removeStockDataService = async ({ email, id }: { email: string, id: string }): Promise<UserServiceType<string>> => {
-    try {
-        const userData = await User.findOne({ "email": email });
+export async function respondRequestedStockService({ email, id, status }: ResponseInput) {
+    if (!isObjectIdOrHexString(id)) return { status: 400, message: 'Invalid stock request ID' };
 
-        if (!userData) {
-            return { status: 400, message: "Vendor data not found" };
-        }
-
-        await Stock.findByIdAndDelete({ "_id": id });
-        return { status: 200, message: "Stock deleted successfully" };
-    } catch (error) {
-        return { status: 500, message: "Internal Server Error", data: error as string };
+    const action = typeof status === 'string' ? status.toLowerCase() : '';
+    const accepted = action === 'accept' || action === 'accepted';
+    if (!accepted && action !== 'reject' && action !== 'rejected') {
+        return { status: 400, message: 'Select Accept or Reject' };
     }
+
+    const vendor = await User.findOne({ email });
+    if (!vendor) return vendorNotFound;
+    if (!canManageVendors(vendor.role)) return forbidden;
+
+    const request = await RequestedStock.findOneAndUpdate(
+        { _id: id, attendantId: vendor._id, status: 'pending' },
+        { status: accepted ? 'accepted' : 'rejected' },
+        { new: true }
+    );
+    if (!request) return { status: 404, message: 'Pending stock request not found' };
+
+    try {
+        const recipient = await User.findById(request.requestedId);
+        if (recipient) {
+            await userMail(
+                recipient.email,
+                vendor.email,
+                SendStockResponse(
+                    recipient.firstName, recipient.lastName, request.productName,
+                    request.productPrice, request.productQuantity, accepted ? 'Accepted' : 'Rejected'
+                ),
+                `Stock response from ${vendor.firstName} ${vendor.lastName}`
+            );
+        }
+    } catch (error) {
+        console.error('Could not notify requester about stock response:', error);
+    }
+
+    return { status: 200, message: 'Request updated successfully' };
+}
+
+export async function removeStockDataService({ email, id }: { email: string; id: unknown }) {
+    if (!isObjectIdOrHexString(id)) return { status: 400, message: 'Invalid stock ID' };
+
+    const vendor = await User.findOne({ email });
+    if (!vendor) return vendorNotFound;
+    if (!canManageVendors(vendor.role)) return forbidden;
+
+    const deletedStock = await Stock.findOneAndDelete({ _id: id, vendorId: vendor._id });
+    if (!deletedStock) return stockNotFound;
+
+    return { status: 200, message: 'Stock deleted successfully' };
 }

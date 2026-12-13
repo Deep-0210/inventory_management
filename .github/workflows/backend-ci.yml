@@ -1,4 +1,4 @@
-name: Lint & Type Check
+name: Backend CI (Lint, Type Check, Test & Build)
 
 on:
   push:
@@ -9,12 +9,12 @@ on:
       - "backend/**"
 
 jobs:
-  lint-and-typecheck:
+  backend-ci:
     runs-on: ubuntu-latest
 
     defaults:
       run:
-        working-directory: backend # Run everything inside backend/
+        working-directory: backend
 
     steps:
       - name: Checkout repository
@@ -23,13 +23,21 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Run ESLint
         run: npm run lint
 
       - name: Run TypeScript type check
         run: npm run type-check
+
+      - name: Run Automated Tests
+        run: npm test
+
+      - name: Build TypeScript
+        run: npm run build

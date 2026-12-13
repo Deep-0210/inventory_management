@@ -6,9 +6,25 @@ import { defineConfig } from "eslint/config";
 
 export default defineConfig([
   {
-    ignores: ['tailwind.config.js']
+    ignores: [
+      'build/**',
+      'dist/**',
+      'node_modules/**',
+      'tailwind.config.js'
+    ]
   },
-  { files: ["**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"], plugins: { js }, extends: ["js/recommended"], languageOptions: { globals: globals.browser } },
+  {
+    files: ["**/*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}"],
+    plugins: { js },
+    extends: ["js/recommended"],
+    languageOptions: { globals: globals.browser },
+    settings: {
+      react: {
+        version: "detect"
+      }
+    }
+  },
   tseslint.configs.recommended,
   pluginReact.configs.flat.recommended,
+  pluginReact.configs.flat['jsx-runtime'],
 ]);

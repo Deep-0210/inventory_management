@@ -1,114 +1,62 @@
-import { NextFunction, Request, Response } from 'express'
-import { checkForgetPasswordOtpService, checkRegistrationOtpService, checkUserExistService, deleteUserDataService, generateForgetPasswordOtpService, getLoginUserDataService, registrationOtpService, updateUserDataService, updateUserPasswordService, userLoginService } from '../services/user.service';
-import { responseData, serverErrorMessage } from '../Utils/responseHandler';
+import type { Request } from 'express';
+import {
+    checkForgetPasswordOtpService,
+    checkRegistrationOtpService,
+    checkUserExistService,
+    deleteUserDataService,
+    generateForgetPasswordOtpService,
+    getLoginUserDataService,
+    registrationOtpService,
+    updateUserDataService,
+    updateUserPasswordService,
+    userLoginService,
+} from '../services/user.service';
+import { handleAuthenticatedRequest, handleRequest } from '../Utils/responseHandler';
 
-export const checkUserExist = async (req: Request, res: Response) => {
-    try {
-        const { email } = req.body;
-        const { status, message, data } = await checkUserExistService(email);
+export const checkUserExist = handleRequest((req) => checkUserExistService(req.body?.email));
 
-        return responseData(res, status, message, data);
+export const userLogIn = handleRequest((req) =>
+    userLoginService({ email: req.body?.email, password: req.body?.password })
+);
 
-    } catch (error) {
-        console.log(`Error in check user exist controller: ${error}`)
-        return serverErrorMessage(res, { error });
-    }
-};
+export const generateForgetPasswordOTP = handleRequest((req) =>
+    generateForgetPasswordOtpService(req.body?.email)
+);
 
-export const userLogIn = async (req: Request, res: Response) => {
-    try {
-        const { email, password } = req.body;
+export const checkForgetPasswordOtp = handleRequest((req) =>
+    checkForgetPasswordOtpService({ email: req.body?.email, otp: req.body?.otp })
+);
 
-        const userLogInData = await userLoginService({ email, password });
+export const updateUserPassword = handleRequest((req) => {
+    const { email, password, otp } = req.body ?? {};
+    return updateUserPasswordService({ email, password, otp });
+});
 
-        return responseData(res, userLogInData.status, userLogInData.message, userLogInData.data);
-    } catch (error) {
-        return serverErrorMessage(res, { error });
-    }
-};
+export const logInUserData = handleAuthenticatedRequest((_req, email) => getLoginUserDataService(email));
 
-export const generateForgetPasswordOTP = async (req: Request, res: Response) => {
-    try {
-        const { email } = req.body;
+export const registrationOtp = handleAuthenticatedRequest((req, issuerEmail) => {
+    const { email, firstName, lastName, country, role, city } = req.body ?? {};
+    return registrationOtpService(issuerEmail, { email, firstName, lastName, country, role, city });
+});
 
-        const forgotPassword = await generateForgetPasswordOtpService(email);
+export const checkRegistrationOtp = handleAuthenticatedRequest((req, email) => {
+    const { firstName, lastName, country, role, city, otp, password, userEmail } = req.body ?? {};
+    return checkRegistrationOtpService({
+        email, firstName, lastName, country, role, city, otp, password, userEmail,
+    });
+});
 
-        return responseData(res, forgotPassword.status, forgotPassword.message, forgotPassword.data);
-    } catch (error) {
-        return serverErrorMessage(res, { error });
-    }
+function updateProfile(req: Request, email: string, id?: string) {
+    const { firstName, lastName, country, role, city } = req.body ?? {};
+    return updateUserDataService(email, id, { firstName, lastName, country, role, city });
 }
 
-export const checkForgetPasswordOtp = async (req: Request, res: Response) => {
-    try {
-        const { email, otp } = req.body;
-        const otpCheck = await checkForgetPasswordOtpService({ email, otp });
-        return responseData(res, otpCheck.status, otpCheck.message, otpCheck.data);
-    } catch (error) {
-        return serverErrorMessage(res, { error });
-    }
-};
+export const updateCurrentUser = handleAuthenticatedRequest((req, email) => updateProfile(req, email));
 
-export const updateUserPassword = async (req: Request, res: Response) => {
-    try {
-        const { email, password, otp } = req.body;
-        const isPasswordUpdated = await updateUserPasswordService({ email, password, otp });
-        return responseData(res, isPasswordUpdated.status, isPasswordUpdated.message, isPasswordUpdated.data);
-    } catch (error) {
-        return serverErrorMessage(res, { error });
-    }
-};
+export const updateUserData = handleAuthenticatedRequest((req, email) =>
+    updateProfile(req, email, req.params.userId)
+);
 
-export const logInUserData = async (req: Request, res: Response) => {
-    try {
-        const { email } = req.body;
-
-        const userData = await getLoginUserDataService(email);
-        return responseData(res, userData.status, userData.message, userData.data);
-    } catch (error) {
-        return serverErrorMessage(res, { error });
-    }
-};
-
-export const registrationOtp = async (req: Request, res: Response, next: NextFunction) => {
-    try {
-        const { email, firstName, lastName, country, role, city } = req.body;
-        const registrationOtp = await registrationOtpService({ email, firstName, lastName, country, role, city });
-
-        return responseData(res, registrationOtp.status, registrationOtp.message, registrationOtp.data);
-    } catch (error) {
-        next(error)
-        // return serverErrorMessage(res, { error });
-    }
-}
-
-export const checkRegistrationOtp = async (req: Request, res: Response) => {
-    try {
-        const { email, firstName, lastName, country, role, city, otp, password, userEmail } = req.body;
-        const registrationOtp = await checkRegistrationOtpService({ email, firstName, lastName, country, role, city, otp, password, userEmail });
-
-        return responseData(res, registrationOtp.status, registrationOtp.message, registrationOtp.data);
-    } catch (error) {
-        return serverErrorMessage(res, { error });
-    }
-};
-
-export const updateUserData = async (req: Request, res: Response) => {
-    try {
-        const { email, firstName, lastName, country, role, city } = req.body;
-        const updatedUserData = await updateUserDataService({ email, firstName, lastName, country, role, city });
-        return responseData(res, updatedUserData.status, updatedUserData.message, updatedUserData.data);
-    } catch (error) {
-        return serverErrorMessage(res, { error });
-    }
-};
-
-export const deleteUserData = async (req: Request, res: Response) => {
-    try {
-        const { email, id } = req.body;
-        const isUserDataDeleted = await deleteUserDataService({ email, id });
-        return responseData(res, isUserDataDeleted.status, isUserDataDeleted.message, isUserDataDeleted.data);
-    } catch (error) {
-        return serverErrorMessage(res, { error });
-    }
-}
+export const deleteUserData = handleAuthenticatedRequest((req, email) =>
+    deleteUserDataService({ email, id: req.params.userId })
+);

@@ -20,8 +20,8 @@ Topic:
             -- Authentication for protected routes
         7. Build a distributed system using Node.js that communicates through message queues
             -- gRpc for internal communicating
-        8. Containerize a Node.js application using Docker and deploy it to a cloud platform
-            -- RUN docker-compose.yml and build it
+        8. Deploy the Node.js API to Vercel
+            -- See the backend README for environment settings
         9.  Able to write unit test cases and able to write the integration test cases
             -- check __test__ folder for test cases
 

@@ -1,11 +1,11 @@
-import joi from "joi";
+import joi from 'joi';
 
-export const validateAddStockData = (data: object) => {
-    const validateData = joi.object({
-        productName: joi.string().required(),
-        productQuantity: joi.string().required(),
-        productPrice: joi.string().required()
-    });
+const quantity = joi.number().integer().positive().max(Number.MAX_SAFE_INTEGER).required();
+const stockSchema = joi.object<{ productName: string; productQuantity: number; productPrice: number }>({
+    productName: joi.string().trim().max(120).required(),
+    productQuantity: quantity,
+    productPrice: joi.number().positive().max(Number.MAX_SAFE_INTEGER).required(),
+});
 
-    return validateData.validate(data)
-}
+export const validateAddStockData = (data: object) => stockSchema.validate(data);
+export const validateStockQuantity = (value: unknown) => quantity.validate(value);

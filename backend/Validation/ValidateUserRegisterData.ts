@@ -1,15 +1,17 @@
-import joi from 'joi'
+import joi from 'joi';
+import { USER_ROLES } from '../types/user.types';
 
 export const validateRegisterUser = (data: object) => {
-
-    const valiDateUserData = joi.object({
+    const validateUserData = joi.object({
         email: joi.string().required().email(),
-        firstName: joi.string().required().regex(/^[a-zA-z]+$/),
-        lastName: joi.string().required().pattern(/^[a-zA-z]+$/),
-        role: joi.string().required().pattern(/^[a-zA-z]+$/),
+        firstName: joi.string().trim().max(80).required(),
+        lastName: joi.string().trim().max(80).required(),
+        role: joi.string().valid(...USER_ROLES).required(),
         country: joi.string().required(),
-        city: joi.string().required()
-    })
+        city: joi.string().required(),
+    });
 
-    return valiDateUserData.validate(data)
-}
+    return validateUserData.validate(data);
+};
+
+export default validateRegisterUser;

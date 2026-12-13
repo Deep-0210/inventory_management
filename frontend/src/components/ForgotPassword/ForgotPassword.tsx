@@ -1,218 +1,226 @@
-import { Button } from '@material-tailwind/react'
-import React, { useState } from 'react'
-import * as yup from 'yup'
-import { useFormik } from 'formik'
-import { postRequest, putRequest } from '../../Service/Service';
-import { ToastContainer, toast } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-import { VscEye, VscEyeClosed } from 'react-icons/vsc';
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { useFormik } from 'formik';
+import { FiEye, FiEyeOff } from 'react-icons/fi';
+import { useNavigate } from 'react-router-dom';
+import * as yup from 'yup';
+import { API_ENDPOINTS } from '../../constants/apiEndpoints';
+import { APP_ROUTES } from '../../constants/routes';
+import { useToast } from '../../hooks/useToast';
+import { postRequest } from '../../Service/Service';
+import AccountLayout from '../layout/AccountLayout';
+
+type Step = 'EMAIL' | 'OTP' | 'NEW_PASSWORD';
+
+const networkError = 'Could not reach the account service. Check your connection and try again.';
 
 export default function ForgotPassword() {
+  const navigate = useNavigate();
+  const { showSuccess } = useToast();
+  const [currentStep, setCurrentStep] = useState<Step>('EMAIL');
+  const [showPassword, setShowPassword] = useState(false);
+  const [confirmedEmail, setConfirmedEmail] = useState('');
+  const [error, setError] = useState('');
 
-    // Function to print error message in toastify
-    const errorMessage = (data: string) => {
-        toast.error(`${data}`, {
-            position: 'bottom-left',
-            autoClose: 3000
+  const emailForm = useFormik({
+    initialValues: { userEmail: '' },
+    validationSchema: yup.object({
+      userEmail: yup.string().trim().email('Enter a valid email address').required('Enter your email address'),
+    }),
+    onSubmit: async ({ userEmail }) => {
+      const email = userEmail.trim();
+      setError('');
+      try {
+        const response = await postRequest(API_ENDPOINTS.GENERATE_FORGOT_PASSWORD_OTP, { email });
+        if (!response.ok) {
+          setError(response.message || 'Could not request a code. Please try again.');
+          return;
+        }
+
+        setConfirmedEmail(email);
+        otpForm.resetForm();
+        setCurrentStep('OTP');
+      } catch {
+        setError(networkError);
+      }
+    },
+  });
+
+  const otpForm = useFormik({
+    initialValues: { otp: '' },
+    validationSchema: yup.object({
+      otp: yup.string().required('Enter your code').matches(/^\d{6}$/, 'Enter a six-digit code'),
+    }),
+    onSubmit: async ({ otp }) => {
+      setError('');
+      try {
+        const response = await postRequest(API_ENDPOINTS.CHECK_FORGOT_PASSWORD_OTP, {
+          email: confirmedEmail,
+          otp,
         });
-    };
+        if (!response.ok || response.message !== 'Correct OTP') {
+          setError(response.message || 'Could not verify the code. Please try again.');
+          return;
+        }
 
-    // Function to print success message in toastify
-    const successMessage = (data: string) => {
-        toast.success(`${data}`, {
-            position: 'bottom-left',
-            autoClose: 3000
+        setCurrentStep('NEW_PASSWORD');
+      } catch {
+        setError(networkError);
+      }
+    },
+  });
+
+  const passwordForm = useFormik({
+    initialValues: { userPassword: '' },
+    validationSchema: yup.object({
+      userPassword: yup.string().required('Enter a new password')
+        .min(6, 'Use at least six characters')
+        .matches(/[a-z]/, 'Include a lowercase letter')
+        .matches(/[A-Z]/, 'Include an uppercase letter')
+        .matches(/\d/, 'Include a number')
+        .matches(/[^\w]/, 'Include a special character'),
+    }),
+    onSubmit: async ({ userPassword }) => {
+      setError('');
+      try {
+        const response = await postRequest(API_ENDPOINTS.UPDATE_PASSWORD, {
+          email: confirmedEmail,
+          password: userPassword,
+          otp: otpForm.values.otp,
         });
-    };
-
-    // Validate email data
-    const validateEmail = yup.object({
-        userEmail: yup.string().required("* Email is a required field").matches(/^[a-zA-Z0-9.]+@[a-zA-Z]+\.[a-zA-Z]{2,5}$/, "* Invalid Email")
-    });
-
-    // Formic state to store email data
-    const userEmail = useFormik({
-        initialValues: { userEmail: "" },
-        validationSchema: validateEmail,
-        onSubmit: () => {
-            submitUserEmail(userEmail.values.userEmail)
+        if (!response.ok) {
+          setError(response.message || 'Could not update your password. Please try again.');
+          return;
         }
-    });
 
-    // Function to submit user email data
-    const [button, setButton] = useState(0)
-    const [forgetPasswordDiv, setForgetPasswordDiv] = useState(0)
-    const submitUserEmail = (data: string) => {
-        setButton(1)
-        const Data = JSON.stringify({
-            email: data
-        })
+        showSuccess('Password updated. You can now sign in.');
+        navigate(APP_ROUTES.ROOT, { replace: true });
+      } catch {
+        setError(networkError);
+      }
+    },
+  });
 
-        postRequest("generateForgotPasswordOTP", Data).then((res) => {
-            if (res.Message.includes("OTP Generated Successfully")) {
-                successMessage("OTP Generated Successfully")
-                setForgetPasswordDiv(1)
-            }
-            else if (res.Message.includes("User not found")) {
-                errorMessage("User not exist");
-                setButton(0)
-            }
-            else {
-                setButton(0)
-                errorMessage("Something Went Wrong");
-            }
-        }).catch((err) => {
-            console.log(err)
-            setButton(0)
-            errorMessage("Something Went Wrong");
-        })
-    };
+  const emailError = emailForm.touched.userEmail && emailForm.errors.userEmail;
+  const codeError = otpForm.touched.otp && otpForm.errors.otp;
+  const passwordError = passwordForm.touched.userPassword && passwordForm.errors.userPassword;
+  const requestAnotherCode = () => {
+    setError('');
+    setShowPassword(false);
+    otpForm.resetForm();
+    passwordForm.resetForm();
+    setCurrentStep('EMAIL');
+  };
 
-    const validateOtp = yup.object({
-        otp: yup.string().required("* OTP is a required field").max(6, "OTP should be maximum 6 characters long")
-    });
+  return (
+    <AccountLayout showAccessGuide={false}>
+      {currentStep === 'EMAIL' && (
+        <>
+          <h1 className="account-title" id="account-title">Reset your password</h1>
+          <p className="account-description">Enter the email address linked to your vendor account.</p>
 
-    const userOTP = useFormik({
-        initialValues: { otp: "" },
-        validationSchema: validateOtp,
-        onSubmit: () => {
-            submitUserOTP(userOTP.values.otp)
-        }
-    });
-
-    // Function to submit user otp
-    const submitUserOTP = (data: string) => {
-        const Data = JSON.stringify({
-            email: userEmail.values.userEmail,
-            otp: data
-        });
-
-        postRequest("checkForgetPasswordOTP", Data).then((res) => {
-            if (res.Message.includes("Correct OTP")) {
-                setForgetPasswordDiv(3)
-            }
-            else if (res.Message.includes("Wrong OTP")) {
-                errorMessage("Wrong OTP")
-            }
-            else {
-                errorMessage("Something Went Wrong")
-            }
-        }).catch((err) => {
-            console.log(err)
-            errorMessage("Something Went Wrong")
-        })
-    };
-
-    // Function to show and hide password
-    const [passwdEye, setPasswdWye] = useState(0)
-    const showHidePassword = () => {
-        const val = document.getElementById('userPassword') as HTMLInputElement;
-
-        if (passwdEye === 0 && val?.type === "password") {
-            setPasswdWye(1)
-            val.type = "text";
-        }
-        else {
-            setPasswdWye(0)
-            val.type = "password";
-        }
-    };
-
-    // validate user entered password
-    const validatePassword = yup.object({
-        userPassword: yup.string().required('* Password is a required field').min(6, "Password must be 6 character long").matches(/[a-z]/, "* Password requires a lowercase letter").matches(/[A-Z]/, "* Password requires an uppercase letter").matches(/[\d]/, "* Password requires a number").matches(/[@#$%]/, "* Password required a special character")
-    });
-
-    const userPassword = useFormik({
-        initialValues: { userPassword: "" },
-        validationSchema: validatePassword,
-        onSubmit: () => {
-            submitUserPassword(userPassword.values.userPassword)
-        }
-    });
-
-
-    // Function to submit user new password
-    const submitUserPassword = (data: string) => {
-        const Data = JSON.stringify({
-            email: userEmail.values.userEmail,
-            password: data
-        });
-
-        putRequest("updateUserPassword", Data).then((res) => {
-            if (res.Message.includes("Password Updated Successfully")) {
-                successMessage("Password Updated Successfully");
-                setForgetPasswordDiv(0)
-                setButton(0)
-                userEmail.values.userEmail = ""
-                userOTP.values.otp = ""
-                userPassword.values.userPassword = ""
-            }
-            else {
-                errorMessage("Something Went Wrong");
-            }
-        }).catch((err) => {
-            console.log(err);
-            errorMessage("Something Went Wrong");
-        })
-    };
-
-    return (
-        <div className='signUpCard w-full h-screen text-white'>
-            <div className='pt-56'>
-                {/* div to take a email input */}
-                {forgetPasswordDiv === 0 ? <div className='w-[400px] h-max pb-5 border-2 border-white rounded-lg mx-auto'>
-                    <form onSubmit={userEmail.handleSubmit}>
-                        <div className='px-5 pt-5'>
-                            <div className='text-white font-semibold text-xs pb-1 ps-0.5'><span>Email</span></div>
-                            <input type="email" name="userEmail" id="userEmail" value={userEmail.values.userEmail} className='rounded-lg px-2 bg-white h-8 w-full placeholder:text-black placeholder:font-semibold text-black' placeholder='Email' onChange={userEmail.handleChange} onBlur={userEmail.handleBlur} />
-                            <div className='text-red-700 font-semibold'><small>{userEmail.touched.userEmail && userEmail.errors.userEmail}</small></div>
-                        </div>
-
-                        <div className='mt-3 hover:text-blue-700 px-6 hover:cursor-pointer hover:underline'>
-                            <Link to='/login'>Back to Log-In ?</Link>
-                        </div>
-
-                        <div className='mt-5 w-max mx-auto'>
-                            {button === 1 ? <Button placeholder={'submit'} color="green" type='submit' disabled>submit</Button> : <Button color="green" placeholder={'submit'} type='submit'>submit</Button>}
-                        </div>
-                    </form>
-                </div> : ""}
-
-                {/* div to take otp input */}
-                {forgetPasswordDiv === 1 ? <div className='w-[400px] h-max pb-5 border-2 border-white rounded-lg mx-auto'>
-                    <form onSubmit={userOTP.handleSubmit}>
-                        <div className='px-5 pt-5'>
-                            <input type="text" name="otp" id="otp" value={userOTP.values.otp} className='rounded-lg px-2 bg-white h-8 w-full placeholder:text-black placeholder:font-semibold text-black' placeholder='******' onChange={userOTP.handleChange} onBlur={userOTP.handleBlur} />
-                            <div className='text-red-700 font-semibold'><small>{userOTP.touched.otp && userOTP.errors.otp}</small></div>
-                        </div>
-
-                        <div className='mt-5 w-max mx-auto'>
-                            <Button placeholder={'submit'} color="green" type='submit'>submit</Button>
-                        </div>
-                    </form>
-                </div> : ""}
-
-                {forgetPasswordDiv === 3 ? <div className='w-[400px] h-max pb-5 border-2 border-white rounded-lg mx-auto'>
-                    <form onSubmit={userPassword.handleSubmit}>
-                        <div className='w-full mt-4 px-5 relative'>
-                            <div className='text-white font-semibold text-xs pb-1 ps-0.5'><span>Password</span></div>
-                            {passwdEye === 0 ? <div className='absolute right-0 pe-10 text-black mt-2 hover:cursor-pointer'><VscEyeClosed onClick={showHidePassword} /></div>
-                                :
-                                <div className='absolute right-0 pe-10 text-black mt-2 hover:cursor-pointer'><VscEye onClick={showHidePassword} /></div>
-                            }
-                            <input type="password" name="userPassword" id="userPassword" value={userPassword.values.userPassword} className='rounded-lg px-2 bg-white h-8 w-full placeholder:text-black placeholder:font-semibold text-black' placeholder='Password' onChange={userPassword.handleChange} onBlur={userPassword.handleBlur} />
-                            <div className='text-red-700 font-semibold'><small>{userPassword.touched && userPassword.errors.userPassword}</small></div>
-                        </div>
-
-                        <div className='mt-5 w-max mx-auto'>
-                            <Button placeholder={'submit'} color="green" type='submit'>submit</Button>
-                        </div>
-                    </form>
-                </div> : ""}
+          <form className="account-form" onSubmit={emailForm.handleSubmit} noValidate>
+            {error && <p className="account-error" role="alert">{error}</p>}
+            <div className="account-field">
+              <label className="account-label" htmlFor="forgotEmail">Email address</label>
+              <input
+                {...emailForm.getFieldProps('userEmail')}
+                className="account-input"
+                id="forgotEmail"
+                type="email"
+                placeholder="you@company.com"
+                autoComplete="email"
+                autoCapitalize="none"
+                aria-invalid={Boolean(emailError)}
+                aria-describedby={emailError ? 'recovery-email-error' : undefined}
+                required
+              />
+              {emailError && <p className="account-error" id="recovery-email-error">{emailError}</p>}
             </div>
-            <ToastContainer />
-        </div>
-    )
+            <button className="account-primary" type="submit" disabled={emailForm.isSubmitting}>
+              {emailForm.isSubmitting ? 'Sending code…' : 'Send reset code'}
+            </button>
+          </form>
+        </>
+      )}
+
+      {currentStep === 'OTP' && (
+        <>
+          <h1 className="account-title" id="account-title">Check your email</h1>
+          <p className="account-description">
+            If there’s an account for <strong>{confirmedEmail}</strong>, look for a six-digit code in your inbox or spam.
+          </p>
+
+          <form className="account-form" onSubmit={otpForm.handleSubmit} noValidate>
+            {error && <p className="account-error" role="alert">{error}</p>}
+            <div className="account-field">
+              <label className="account-label" htmlFor="otpInput">Six-digit code</label>
+              <input
+                {...otpForm.getFieldProps('otp')}
+                className="account-input"
+                id="otpInput"
+                type="text"
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                maxLength={6}
+                aria-invalid={Boolean(codeError)}
+                aria-describedby={codeError ? 'recovery-code-error' : undefined}
+                required
+              />
+              {codeError && <p className="account-error" id="recovery-code-error">{codeError}</p>}
+            </div>
+            <button className="account-primary" type="submit" disabled={otpForm.isSubmitting}>
+              {otpForm.isSubmitting ? 'Verifying code…' : 'Verify code'}
+            </button>
+            <button className="account-link" type="button" disabled={otpForm.isSubmitting} onClick={requestAnotherCode}>
+              Use a different email or request a new code
+            </button>
+          </form>
+        </>
+      )}
+
+      {currentStep === 'NEW_PASSWORD' && (
+        <>
+          <h1 className="account-title" id="account-title">Choose a new password</h1>
+          <p className="account-description">
+            Use at least six characters, including uppercase and lowercase letters, a number, and a symbol.
+          </p>
+
+          <form className="account-form" onSubmit={passwordForm.handleSubmit} noValidate>
+            {error && <p className="account-error" role="alert">{error}</p>}
+            <div className="account-field">
+              <label className="account-label" htmlFor="newPassword">New password</label>
+              <div className="account-password">
+                <input
+                  {...passwordForm.getFieldProps('userPassword')}
+                  className="account-input"
+                  id="newPassword"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  aria-invalid={Boolean(passwordError)}
+                  aria-describedby={passwordError ? 'recovery-password-error' : undefined}
+                  required
+                />
+                <button
+                  className="account-password-toggle"
+                  type="button"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-controls="newPassword"
+                  onClick={() => setShowPassword((visible) => !visible)}
+                >
+                  {showPassword ? <FiEyeOff aria-hidden="true" /> : <FiEye aria-hidden="true" />}
+                </button>
+              </div>
+              {passwordError && <p className="account-error" id="recovery-password-error">{passwordError}</p>}
+            </div>
+            <button className="account-primary" type="submit" disabled={passwordForm.isSubmitting}>
+              {passwordForm.isSubmitting ? 'Updating password…' : 'Update password'}
+            </button>
+            <button className="account-link" type="button" disabled={passwordForm.isSubmitting} onClick={requestAnotherCode}>
+              Request a new code
+            </button>
+          </form>
+        </>
+      )}
+    </AccountLayout>
+  );
 }

@@ -1,114 +1,79 @@
-import React, { useEffect, useState } from "react";
-import Header from "../Header/Header";
-import PrintTable from "./Table";
-import RegisterUserData from "../UserRegistration/RegisterUserData";
-import Message from "../TostMessage/Message";
-import ConfirmationModal from "../ConfirmationModal/ConfirmationModal";
-import { VendorData } from "../../Types/Types";
+import { useState } from 'react';
+import { FiUsers } from 'react-icons/fi';
+import { API_ENDPOINTS } from '../../constants/apiEndpoints';
+import { useToast } from '../../hooks/useToast';
+import { VendorData } from '../../Types/Types';
+import ConfirmationModal from '../ConfirmationModal/ConfirmationModal';
+import RegisterUserData from '../UserRegistration/RegisterUserData';
+import InventoryTable, { vendorColumns } from './Table';
 
-const VendorList = () => {
-  // useEffect for the set bg height and width
-  const [width, setWidth] = useState<number>(window.innerWidth);
-  const [height, setHeight] = useState<number>(window.innerHeight);
-  useEffect(() => {
-    setHeight(window.innerHeight);
-    setWidth(window.innerWidth);
+export default function VendorList() {
+    const { showSuccess } = useToast();
+    const [vendorToEdit, setVendorToEdit] = useState<VendorData>();
+    const [vendorToDelete, setVendorToDelete] = useState<VendorData>();
+    const [refresh, setRefresh] = useState(0);
 
-  }, [window.innerHeight, window.innerWidth]);
+    const refreshList = () => setRefresh((value) => value + 1);
 
-  const [data, setData] = useState<VendorData>();
-  const [openModal, setOpenModal] = useState<number>(0);
-  const [reApiCall, setReApiCall] = useState<number>(0);
+    return (
+        <div className="workspace-requests">
+            <section className="workspace-hero" aria-labelledby="vendor-workspace-title">
+                <div>
+                    <h1 id="vendor-workspace-title">Vendors</h1>
+                    <p>Manage vendor profiles, assigned roles, and locations across your network.</p>
+                </div>
+            </section>
 
-  useEffect(() => {
-    if (data?.role?.length as number > 0 && data?.status === "edit") {
-      setOpenModal(2);
-      setTimeout(() => {
-        setOpenModal(0);
-      }, 1000);
-    }
+            <section className="workspace-card" aria-labelledby="vendor-accounts-title">
+                <div className="workspace-card-header">
+                    <span className="workspace-card-icon"><FiUsers aria-hidden="true" /></span>
+                    <div>
+                        <h2 id="vendor-accounts-title">Vendor accounts</h2>
+                        <p>Edit account details or remove vendors you manage.</p>
+                    </div>
+                </div>
+                <InventoryTable<VendorData>
+                    endpoint={API_ENDPOINTS.GET_VENDOR_LIST}
+                    refresh={refresh}
+                    columns={vendorColumns}
+                    controls={['edit', 'delete']}
+                    emptyState={{
+                        title: 'No vendors yet',
+                        description: 'Use Create user in the header to invite your first vendor.',
+                    }}
+                    onAction={(vendor, action) => {
+                        if (action === 'edit') setVendorToEdit(vendor);
+                        if (action === 'delete') setVendorToDelete(vendor);
+                    }}
+                />
+            </section>
 
-  }, [data]);
+            {vendorToEdit && (
+                <RegisterUserData
+                    targetUser={vendorToEdit}
+                    open
+                    onClose={() => setVendorToEdit(undefined)}
+                    onSaved={() => {
+                        showSuccess('Vendor updated successfully');
+                        setVendorToEdit(undefined);
+                        refreshList();
+                    }}
+                />
+            )}
 
-  const [successMessage, setSuccessMessage] = useState<string>("");
-  const [errorMessage, setErrorMessage] = useState<string>("");
-  const resetModalValue = (e: string | number) => {
-    if (e === "updated") {
-      setSuccessMessage("User Updated Successfully!!");
-      setReApiCall(1);
-      setTimeout(() => {
-        setReApiCall(0);
-        setSuccessMessage("");
-      }, 4500);
-    }
-
-    if (e === "error") {
-      setErrorMessage("Something Went Wrong!!");
-      setTimeout(() => {
-        setReApiCall(0);
-        setErrorMessage("");
-      }, 4500);
-    }
-  };
-
-  const [id, setId] = useState<string>("");
-  // function to reset confirmation modal value
-  const [openConfirmationModal, setOpenConfirmationModal] = useState<number>(0);
-  const resetConfirmationModal = (e: number | string) => {
-    if (e === 1) {
-      setReApiCall(1);
-      setSuccessMessage("User Removed Successfully!!");
-    }
-    if (e === 2) {
-      setErrorMessage("Something Went Wrong!!");
-    }
-    setOpenConfirmationModal(0);
-  };
-
-  useEffect(() => {
-    if (data && "_id" in data && data?._id?.length > 0 && data?.status === "delete") {
-      setId(data?._id);
-      setOpenConfirmationModal(1);
-    }
-  }, [data]);
-
-  return (
-    <div className="signUpCard" style={{ height: height, width: width }}>
-      <div>
-        <Header />
-      </div>
-      <div className="">
-        <PrintTable
-          endPoint="getVendorList"
-          reApiCall={reApiCall}
-          setData={setData}
-          controllers={["edit", "delete"]}
-        />
-      </div>
-
-      <RegisterUserData
-        userData={data}
-        openModal={openModal}
-        resetModalValue={resetModalValue}
-      />
-
-      {(successMessage?.length > 0 || errorMessage?.length > 0) && (
-        <Message
-          successMessage={successMessage?.length ? successMessage : ""}
-          errorMessage={errorMessage?.length ? errorMessage : ""}
-        />
-      )}
-
-      <ConfirmationModal
-        openConfirmationModal={openConfirmationModal}
-        resetConfirmationModal={resetConfirmationModal}
-        deleteEndPoint={"deleteUserData"}
-        id={id}
-        title={"Remove Vendor"}
-        message={`Are you sure want to remove "${data?.firstName} ${data?.lastName}" from list`}
-      />
-    </div>
-  );
-};
-
-export default VendorList;
+            {vendorToDelete && (
+                <ConfirmationModal
+                    endpoint={API_ENDPOINTS.USER(vendorToDelete._id)}
+                    title="Remove vendor"
+                    message={`Remove ${vendorToDelete.firstName} ${vendorToDelete.lastName} from your vendor list?`}
+                    onClose={() => setVendorToDelete(undefined)}
+                    onDeleted={() => {
+                        showSuccess('Vendor removed successfully');
+                        setVendorToDelete(undefined);
+                        refreshList();
+                    }}
+                />
+            )}
+        </div>
+    );
+}

@@ -1,3 +1,5 @@
+import { escapeHtml } from '../Utils/escapeHtml';
+
 export const ForgetOTPTemplate = (OTP: string, firstName: string | undefined, lastName: string | undefined) => {
     return `<!DOCTYPE html>
     <html lang="en">
@@ -179,7 +181,7 @@ export const ForgetOTPTemplate = (OTP: string, firstName: string | undefined, la
     
             <div class="mailText">
                 <div class="div1">
-                    Hi ${firstName} ${lastName},
+                    Hi ${escapeHtml(firstName)} ${escapeHtml(lastName)},
                 </div>
     
                 <div class="div2">
@@ -187,7 +189,7 @@ export const ForgetOTPTemplate = (OTP: string, firstName: string | undefined, la
                 </div>
     
                 <div class="OTPdiv">
-                    ${OTP}
+                    ${escapeHtml(OTP)}
                 </div>
     
                 <div class="div3">
