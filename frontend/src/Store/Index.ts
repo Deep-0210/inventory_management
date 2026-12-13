@@ -1,22 +1,34 @@
-import { configureStore, createSlice } from "@reduxjs/toolkit";
-import { LogInUserData } from "../Types/Types";
+import { configureStore, createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { TypedUseSelectorHook, useDispatch, useSelector } from 'react-redux';
+import { LogInUserData } from '../Types/Types';
 
-const value: LogInUserData[] = []
-const logInUserData = createSlice({
-    name: "logInUserData",
-    initialState: { value },
+interface UserState {
+    currentUser: LogInUserData | null;
+}
+
+const initialState: UserState = { currentUser: null };
+
+const logInUserDataSlice = createSlice({
+    name: 'logInUserData',
+    initialState,
     reducers: {
-        logInUserData(state, action) {
-            state.value.pop()
-            state.value.push(action.payload)
-        }
-    }
+        logInUserData(state, action: PayloadAction<LogInUserData>) {
+            state.currentUser = action.payload;
+        },
+        clearLogInUserData(state) {
+            state.currentUser = null;
+        },
+    },
 });
 
-const store = configureStore({
-    reducer: logInUserData.reducer
-});
+const store = configureStore({ reducer: logInUserDataSlice.reducer });
 
-export const logInUserAction = logInUserData.actions;
+export const logInUserAction = logInUserDataSlice.actions;
+export type RootState = ReturnType<typeof store.getState>;
+export type AppDispatch = typeof store.dispatch;
+
+export const useAppDispatch = () => useDispatch<AppDispatch>();
+export const useAppSelector: TypedUseSelectorHook<RootState> = useSelector;
+export const selectCurrentUser = (state: RootState) => state.currentUser;
 
 export default store;

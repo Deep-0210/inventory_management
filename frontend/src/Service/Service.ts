@@ -1,66 +1,48 @@
-import axios from 'axios';
+import axios, { AxiosRequestConfig } from 'axios';
+import type { ApiResponse } from '../Types/Types';
 
-// Function to call post API 
-export const postRequest = async (URL: string, data: string) => {
-    try {
-        const val = await axios.post(`${process.env.REACT_APP_API}/${URL}`, data, {
-            headers: {
-                token: localStorage.getItem("token"),
-                "Content-Type": "application/json"
-            }
-        });
+const apiBaseUrl = process.env.REACT_APP_API || process.env.REACT_APP_API_URL || 'http://localhost:3005';
 
-        return val.data;
-    } catch (error) {
-        console.log(error)
+export const apiClient = axios.create({ baseURL: apiBaseUrl, timeout: 20_000 });
+
+apiClient.interceptors.request.use((config) => {
+    const token = localStorage.getItem('token');
+    if (token && config.headers) {
+        config.headers.Authorization = `Bearer ${token}`;
     }
+    return config;
+});
+
+type ApiResult<T> = ApiResponse<T> & { status: number; ok: boolean; message: string };
+
+const request = async <T>(config: AxiosRequestConfig): Promise<ApiResult<T>> => {
+    const { data, status } = await apiClient.request<ApiResponse<T>>({
+        ...config,
+        validateStatus: () => true,
+    });
+    const message = data?.message ?? data?.Message ?? '';
+    return {
+        message,
+        Message: message,
+        data: data?.data,
+        status,
+        ok: status >= 200 && status < 300,
+    };
 };
 
-// Function to call get API
-export const getRequest = async (URL: string) => {
-    try {
-        const val = await axios.get(`${process.env.REACT_APP_API}/${URL}`, {
-            headers: {
-                "token": localStorage.getItem("token"),
-                "Content-Type": "application/json"
-            }
-        });
+export const postRequest = <T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig) =>
+    request<T>({ ...config, method: 'post', url, data });
 
-        return val.data;
-    } catch (error) {
-        console.log(error);
-    }
-};
+export const getRequest = <T = unknown>(url: string, config?: AxiosRequestConfig) =>
+    request<T>({ ...config, method: 'get', url });
 
-// Function to call put API
-export const putRequest = async (URL: string, data: string) => {
-    try {
-        const val = await axios.put(`${process.env.REACT_APP_API}/${URL}`, data, {
-            headers: {
-                "token": localStorage.getItem("token"),
-                "Content-Type": "application/json"
-            }
-        })
+export const putRequest = <T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig) =>
+    request<T>({ ...config, method: 'put', url, data });
 
-        return val.data;
-    } catch (error) {
-        console.log(error);
-    }
-};
+export const patchRequest = <T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig) =>
+    request<T>({ ...config, method: 'patch', url, data });
 
-// Function to call delete API
-export const deleteRequest = async (URL: string, data: string) => {
-    try {
-        const val = await axios.delete(`${process.env.REACT_APP_API}/${URL}`, {
-            data: data,
-            headers: {
-                "token": localStorage.getItem("token"),
-                "Content-Type": "application/json"
-            }
-        })
+export const deleteRequest = <T = unknown>(url: string, data?: unknown, config?: AxiosRequestConfig) =>
+    request<T>({ ...config, method: 'delete', url, data });
 
-        return val.data;
-    } catch (error) {
-        console.log(error);
-    }
-} 
+export default apiClient;
