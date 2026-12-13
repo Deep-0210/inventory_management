@@ -1,37 +1,43 @@
-**Unit Test Case and Integration Test Case**
+# Inventory API
 
-- The difference between the <b>Unit test</b> and <b>Integration test case</b> is in unit testing we test any small module for expected output while in the integration test case we test any complete module.
+The TypeScript Express service exposes vendor profiles, catalog management, stock requests, and account recovery. `app.ts` assembles the application. `index.ts` starts the standalone server and exports the application for the existing Vercel deployment entry point.
 
-- In case of Node.Js for integration test case we can test any module like from the app we can call any API with real database query and at the end of the execution we can expect like the status code should be this and the response message should be this.
+## Configuration
 
-**Steps to set-up Unit Test Case Writing**
+Use `backend/.env` for local execution. For a Vercel deployment, set the same variable names in the backend project's environment settings.
 
-1. <code>npm install --save-dev jest ts-jest @types/jest
-   </code>
+| Variable | Purpose |
+| --- | --- |
+| `Server_Port` | HTTP port. Defaults to `3005`. |
+| `Database_Connection` | MongoDB URI. A URI without a database name uses `inventory`. Defaults to `mongodb://127.0.0.1:27017/inventory`. |
+| `JWT_SECRETE_KEY` | Required signing secret for the API. |
+| `CLIENT_ORIGIN` | Comma-separated frontend origins. Defaults to the local frontend on port 3000. |
+| `Mail_Email` | Gmail SMTP account for invitation, recovery, and stock notifications. |
+| `Mail_Secret` | Gmail app password for that account. |
+| `Mail_Subject` | Default subject for email codes. Defaults to `OTP from Inventory Management`. |
 
-2. <code>npx ts-jest config:init
-   </code>
+`REDIS_URL` configures the optional Redis client. `AWS_REGION` and `SQS_QUEUE_URL` configure the standalone email worker, which uses the AWS credential provider chain.
 
-3. Check <b>UnitTestCases</b> folder for better idea of writing <b>Unit Test Cases</b>
+## API and data
 
-4. <code>"test": "jest"</code> add in package.json script to run test cases
+- `GET /health` checks that the application responds. `/api-docs` serves the API reference.
+- Protected endpoints accept `Authorization: Bearer <token>`. The API also supports the `token` request header.
+- Request decisions require a pending record assigned to the signed-in vendor. Decision emails and stock request notifications are best-effort. The API records the request or decision before attempting to deliver email.
+- Recovery and registration codes expire after ten minutes. Request a new code after an interrupted verification or when a previously issued code expires.
 
-5. <code>npm test</code> command to tun test cases
+To use the app, provision an initial super vendor in MongoDB with a bcrypt password hash and a `vendorRef` equal to the account's own `_id`. Use a separate account for a public-facing demo. The application creates additional accounts through administrator invitations.
 
-**Steps to set-up Integration Test Case Writing**
+## Development
 
-1. <code>npm install --save-dev jest ts-jest @types/jest supertest @types/supertest
-   </code>
+```sh
+npm ci
+npm run dev
+npm run lint
+npm run type-check
+npm test
+npm run build
+```
 
-2. <code>npx ts-jest config:init
-   </code>
+Run `npm start` after building to start the compiled API. Run the optional email worker with `node dist/worker/worker.js` after configuring its queue. Registration and recovery currently send codes directly from the API.
 
-3. Check <b>IntegrationTestCases</b> folder for better idea of writing <b>Integration Test Cases</b>
-
-4. <code>"test": "jest"</code> add in package.json script to run test cases
-
-5. <code>npm test</code> command to tun test cases
-
-**Advance Database Query**
-
-- I have added one most advance query which is possible for this project. For that you can check <b>NestedMongoQuery.ts</b> file to get better idea about how to write a nested queries.
+Update `swagger-output.json` when the API contract changes. To generate a draft for comparison, run `node swagger-autogen.js` from this directory.

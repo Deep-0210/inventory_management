@@ -4,7 +4,7 @@ import { User } from "../../Models/user.model";
 
 jest.mock("../../Models/user.model")
 
-describe("CHeck user exist controller", () => {
+describe("User existence controller", () => {
     let req: Partial<Request>;
     let res: Partial<Response>;
 
@@ -19,12 +19,12 @@ describe("CHeck user exist controller", () => {
     })
 
     test("return 200 if user exist", async () => {
-        req.body.email = "deep485386@gmail.com";
-        (User.findOne as jest.Mock).mockResolvedValue({ email: "deep485386@gmail.com" });
+        req.body.email = "vendor@example.com";
+        (User.findOne as jest.Mock).mockResolvedValue({ email: "vendor@example.com" });
 
-        await checkUserExist(req as Request, res as Response);
+        await checkUserExist(req as Request, res as Response, jest.fn());
 
-        expect(User.findOne).toHaveBeenCalledWith({ email: "deep485386@gmail.com" });
+        expect(User.findOne).toHaveBeenCalledWith({ email: "vendor@example.com" });
         expect(res.status).toHaveBeenCalledWith(200);
         expect(res.json).toHaveBeenCalledWith({
             message: "User Already Exist"
@@ -32,12 +32,12 @@ describe("CHeck user exist controller", () => {
     });
 
     test("return New user if user not exist", async () => {
-        req.body.email = "deep4853861@gmail.com";
+        req.body.email = "new-vendor@example.com";
         (User.findOne as jest.Mock).mockResolvedValue(null);
 
-        await checkUserExist(req as Request, res as Response);
+        await checkUserExist(req as Request, res as Response, jest.fn());
 
-        expect(User.findOne).toHaveBeenCalledWith({ email: "deep4853861@gmail.com" });
+        expect(User.findOne).toHaveBeenCalledWith({ email: "new-vendor@example.com" });
         expect(res.status).toHaveBeenCalledWith(200);
         expect(res.json).toHaveBeenCalledWith({
             message: "New User"
@@ -45,9 +45,9 @@ describe("CHeck user exist controller", () => {
     });
 
     test("check invalid email", async () => {
-        req.body.email = "deep@gmail@.com";
+        req.body.email = "invalid-email";
 
-        await checkUserExist(req as Request, res as Response);
+        await checkUserExist(req as Request, res as Response, jest.fn());
 
         expect(User.findOne).not.toHaveBeenCalled();
         expect(res.status).toHaveBeenCalledWith(400);
@@ -59,11 +59,11 @@ describe("CHeck user exist controller", () => {
     })
 
     test("Check valid email message and get use exist message", async () => {
-        req.body.email = "deep485386@gmail.com";
+        req.body.email = "vendor@example.com";
 
         (User.findOne as jest.Mock).mockResolvedValue({ email: req.body.email });
 
-        await checkUserExist(req as Request, res as Response);
+        await checkUserExist(req as Request, res as Response, jest.fn());
 
         expect(res.status).toHaveBeenCalledWith(200);
         expect(res.json).toHaveBeenCalledWith({
