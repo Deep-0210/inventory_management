@@ -5,12 +5,14 @@ import { app } from '../../app';
 import config from '../../config';
 import { otpModel } from '../../Models/otp.model';
 import { Stock } from '../../Models/stock.model';
+import { Session } from '../../Models/session.model';
 import { RequestedStock } from '../../Models/stockRequest.model';
 import { User } from '../../Models/user.model';
 import { userMail } from '../../services/mail.service';
 
 jest.mock('../../Models/otp.model');
 jest.mock('../../Models/stock.model');
+jest.mock('../../Models/session.model');
 jest.mock('../../Models/stockRequest.model');
 jest.mock('../../Models/user.model');
 jest.mock('../../services/mail.service');
@@ -27,18 +29,23 @@ const vendor = {
     _id: vendorId, vendorRef: adminId, email: 'vendor@example.com',
     firstName: 'Sam', lastName: 'Chen', role: 'vendor',
 };
-const authorize = (email: string) => 'Bearer ' + jwt.sign({ email }, config.JWT_SECRET);
+const authorize = (email: string) => 'Bearer ' + jwt.sign({ email, sessionVersion: null }, config.JWT_SECRET, {
+    subject: (email === admin.email ? adminId : vendorId).toString(), jwtid: 'integration-session',
+    issuer: 'inventory', audience: 'inventory-api', expiresIn: '2h',
+});
 
 beforeEach(() => {
     jest.resetAllMocks();
+    (Session.exists as jest.Mock).mockResolvedValue({ _id: 'integration-session' });
+    (User.exists as jest.Mock).mockResolvedValue({ _id: adminId });
     jest.mocked(userMail).mockResolvedValue({ response: false });
 });
 
-test('writes a pending request with catalog details even when email is unavailable', async () => {
+test.each(['25', '25 kg'])('writes a pending request against %s in stock even when email is unavailable', async (availableQuantity) => {
     (User.findOne as jest.Mock).mockResolvedValue(vendor);
     (User.findById as jest.Mock).mockResolvedValue(admin);
     (Stock.findOne as jest.Mock).mockResolvedValue({
-        productName: 'Packing tape', productPrice: '2.50', productQuantity: '25',
+        productName: 'Packing tape', productPrice: '2.50', productQuantity: availableQuantity,
     });
     (RequestedStock.create as jest.Mock).mockResolvedValue({ id: requestId.toString() });
 

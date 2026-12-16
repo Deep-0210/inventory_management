@@ -6,15 +6,17 @@ import {
     checkRegistrationOtp,
     checkUserExist,
     deleteUserData,
+    endSession,
     generateForgetPasswordOTP,
     logInUserData,
     registrationOtp,
+    startBrowserSession,
     updateCurrentUser,
     updateUserData,
     updateUserPassword,
     userLogIn,
 } from '../../Controller/user.controller';
-import { middleware } from '../../Middleware/auth.middleware';
+import { middleware, requireBrowserOrigin } from '../../Middleware/auth.middleware';
 
 export const authRoutes = Router();
 
@@ -33,13 +35,15 @@ const otpSendLimit = authRateLimit(10);
 const otpVerificationLimit = authRateLimit(30);
 
 authRoutes.post('/login', ...loginLimit, userLogIn);
+authRoutes.post('/session', ...loginLimit, requireBrowserOrigin, startBrowserSession);
+authRoutes.post('/logout', middleware, endSession);
 authRoutes.post('/password-resets', ...otpSendLimit, generateForgetPasswordOTP);
 authRoutes.post('/password-resets/verify', ...otpVerificationLimit, checkForgetPasswordOtp);
 authRoutes.post('/password-resets/complete', ...otpVerificationLimit, updateUserPassword);
 
 authRoutes.get('/me', middleware, logInUserData);
 authRoutes.patch('/me', middleware, updateCurrentUser);
-authRoutes.post('/users/check-email', checkUserExist);
+authRoutes.post('/users/check-email', middleware, checkUserExist);
 authRoutes.post('/users/invitations', middleware, ...otpSendLimit, registrationOtp);
 authRoutes.post('/users', middleware, ...otpVerificationLimit, checkRegistrationOtp);
 authRoutes.patch('/users/:userId', middleware, updateUserData);

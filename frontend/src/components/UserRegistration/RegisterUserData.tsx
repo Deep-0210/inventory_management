@@ -82,6 +82,7 @@ export default function RegisterUserData({ targetUser, registration, open, onClo
         },
     });
 
+    const showSuperVendorRoleHint = isSuperVendor && !isEditingSelf && values.vendorRole === USER_ROLES.SUPER_VENDOR;
     const country = address.Country.find(({ CountryName }) => CountryName === values.userCountry);
     const cityData = country ? address.Cities.filter(({ CountryID }) => String(CountryID) === String(country.CountryID)) : [];
 
@@ -199,6 +200,7 @@ export default function RegisterUserData({ targetUser, registration, open, onClo
                                     disabled={isEditingSelf}
                                     onChange={handleChange}
                                     onBlur={handleBlur}
+                                    aria-describedby={showSuperVendorRoleHint ? 'super-vendor-role-hint' : undefined}
                                 >
                                     <option value="def">Select vendor role</option>
                                     {isSuperVendor && (
@@ -209,6 +211,11 @@ export default function RegisterUserData({ targetUser, registration, open, onClo
                                     )}
                                     <option value={USER_ROLES.VENDOR}>Vendor</option>
                                 </select>
+                                {showSuperVendorRoleHint && (
+                                    <p id="super-vendor-role-hint" className="theme-account-message mt-1.5 text-xs">
+                                        Super vendors can invite and assign any role to accounts they manage.
+                                    </p>
+                                )}
                                 {touched.vendorRole && errors.vendorRole && (
                                     <p role="alert" className="theme-account-error text-xs font-semibold mt-1.5">
                                         {errors.vendorRole}
@@ -307,7 +314,7 @@ export default function RegisterUserData({ targetUser, registration, open, onClo
                 </DialogBody>
             </ThemedDialog>
 
-            {pendingRegistration && <CheckOTP registerData={pendingRegistration} onClose={onClose} />}
+            {pendingRegistration && <CheckOTP registerData={pendingRegistration} onClose={onClose} onVerified={onSaved} />}
         </>
     );
 }

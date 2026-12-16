@@ -1,7 +1,6 @@
 import bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
+import { randomUUID } from 'node:crypto';
 import { isObjectIdOrHexString } from 'mongoose';
-import config from '../config';
 import { User } from '../Models/user.model';
 import {
     validateEmail,
@@ -22,10 +21,15 @@ import {
 import { createProfile } from '../View/CreateProfile';
 import { ForgetOTPTemplate } from '../View/ForgetOTP';
 import { sendOtp, verifyOtp } from './otp.service';
+import { createSession } from './session.service';
 
-const publicProfileFields = '-password -createdAt -updatedAt -__v';
+const publicProfileFields = '_id vendorRef email firstName lastName country city role';
+const dummyPassword = bcrypt.hash('inventory-login-placeholder', 10);
 
-export async function checkUserExistService(email: string): Promise<UserServiceType<never>> {
+export async function checkUserExistService(actorEmail: string, email: string): Promise<UserServiceType<never>> {
+    const actor = await User.findOne({ email: actorEmail });
+    if (!actor || !canManageVendors(actor.role)) return { status: 403, message: 'You cannot check vendor accounts' };
+
     const { error } = validateEmail({ email });
     if (error) return { status: 400, message: error.message };
 
@@ -37,12 +41,13 @@ export async function userLoginService(credentials: UserCredentialsType): Promis
     const { error } = validateLogin(credentials);
     if (error) return { status: 400, message: error.message };
 
-    const user = await User.findOne({ email: credentials.email }).exec();
-    if (!user || !(await bcrypt.compare(credentials.password, user.password))) {
+    const user = await User.findOne({ email: credentials.email }).select('+password +sessionVersion').exec();
+    const passwordMatches = await bcrypt.compare(credentials.password, user?.password ?? await dummyPassword);
+    if (!user || !passwordMatches) {
         return { status: 401, message: 'Please check your email or password' };
     }
 
-    const token = jwt.sign({ email: user.email }, config.JWT_SECRET, { expiresIn: '10h' });
+    const token = await createSession(user.id, user.email, user.sessionVersion ?? null);
     return { status: 200, message: 'LogIn successful', data: token };
 }
 
@@ -92,7 +97,7 @@ export async function updateUserPasswordService({
         return { status: 400, message: 'Wrong OTP or expired code' };
     }
 
-    const result = await User.updateOne({ _id: user._id }, { password: passwordHash });
+    const result = await User.updateOne({ _id: user._id }, { password: passwordHash, sessionVersion: randomUUID() });
     if (result.matchedCount === 0) return { status: 404, message: 'User not found' };
     return { status: 200, message: 'Password Updated Successfully' };
 }
@@ -195,8 +200,9 @@ export async function updateUserDataService(
         return { status: 403, message: 'You cannot assign this role' };
     }
 
+    const updates = role === target.role ? profile : { ...profile, sessionVersion: randomUUID() };
     const updatedUser = await User.findOneAndUpdate(
-        { ...filter, role: target.role }, profile, { new: true, runValidators: true }
+        { ...filter, role: target.role }, updates, { new: true, runValidators: true }
     ).select(publicProfileFields);
     if (!updatedUser) return { status: 409, message: 'User changed. Refresh and try again.' };
 
@@ -218,9 +224,11 @@ export async function deleteUserDataService({
         return { status: 403, message: 'You cannot delete this user' };
     }
 
-    const filter = actor.role === 'superVendor'
-        ? { _id: id }
-        : { _id: id, vendorRef: actor._id, role: { $ne: 'superVendor' } };
+    const filter = {
+        _id: id,
+        vendorRef: actor._id,
+        ...(actor.role === 'superVendor' ? {} : { role: { $ne: 'superVendor' } }),
+    };
     const result = await User.findOneAndDelete(filter);
     if (!result) return { status: 404, message: 'User not found' };
 

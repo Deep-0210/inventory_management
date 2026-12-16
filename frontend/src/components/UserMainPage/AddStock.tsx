@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { FiCheck, FiPackage, FiPlus, FiX } from 'react-icons/fi';
+import { useRef, useState } from 'react';
+import { FiCheck, FiEdit2, FiPackage, FiPlus, FiX } from 'react-icons/fi';
 import { useFormik } from 'formik';
 import * as yup from 'yup';
 import { API_ENDPOINTS } from '../../constants/apiEndpoints';
@@ -27,6 +27,7 @@ export default function AddStock() {
     const [refresh, setRefresh] = useState(0);
     const [editingId, setEditingId] = useState<string>();
     const [stockToDelete, setStockToDelete] = useState<EditStockData>();
+    const productNameInput = useRef<HTMLInputElement>(null);
     const isEditMode = Boolean(editingId);
 
     const { handleSubmit, handleBlur, handleChange, errors, touched, values, resetForm, isSubmitting } =
@@ -64,18 +65,53 @@ export default function AddStock() {
     const priceError = touched.productPrice && errors.productPrice;
 
     return (
-        <div className="workspace-requests">
+        <div className="workspace-requests management-workspace management-inventory">
             <section className="workspace-hero" aria-labelledby="inventory-workspace-title">
                 <div>
                     <h1 id="inventory-workspace-title">Inventory</h1>
-                    <p>Add stock items, adjust quantities and unit prices, or remove products from your catalog.</p>
+                    <p>Manage the products and prices your vendors see in their catalog.</p>
                 </div>
+                <a className="workspace-hero-link management-primary" href="#productName" onClick={() => productNameInput.current?.focus()}>
+                    <FiPlus aria-hidden="true" /> {isEditMode ? 'Edit stock item' : 'Add stock item'}
+                </a>
+            </section>
+
+            {/* Inventory Table */}
+            <section className="workspace-card" aria-labelledby="current-inventory-title">
+                <div className="workspace-card-header">
+                    <span className="workspace-card-icon"><FiPackage aria-hidden="true" /></span>
+                    <div>
+                        <h2 id="current-inventory-title">Current inventory</h2>
+                        <p>Review your catalog, edit item details, or remove products.</p>
+                    </div>
+                </div>
+                <InventoryTable<EditStockData>
+                    endpoint={API_ENDPOINTS.GET_STOCK_DATA}
+                    refresh={refresh}
+                    columns={stockColumns}
+                    controls={['edit', 'delete']}
+                    busy={isSubmitting}
+                    emptyState={{
+                        title: 'No inventory items yet',
+                        description: 'Use Add stock item to publish your first product.',
+                    }}
+                    onAction={({ _id, productName, productPrice, productQuantity }, action) => {
+                        if (action === 'edit') {
+                            setEditingId(_id);
+                            resetForm({ values: { productName, productPrice, productQuantity } });
+                            productNameInput.current?.focus();
+                        }
+                        if (action === 'delete') setStockToDelete({ _id, productName, productPrice, productQuantity });
+                    }}
+                />
             </section>
 
             {/* Stock Form Card */}
-            <section className="workspace-card" aria-labelledby="stock-form-title">
+            <section className="workspace-card management-stock-editor" aria-labelledby="stock-form-title">
                 <div className="workspace-card-header">
-                    <span className="workspace-card-icon"><FiPackage aria-hidden="true" /></span>
+                    <span className="workspace-card-icon">
+                        {isEditMode ? <FiEdit2 aria-hidden="true" /> : <FiPlus aria-hidden="true" />}
+                    </span>
                     <div>
                         <h2 id="stock-form-title">{isEditMode ? 'Update stock item' : 'Add stock item'}</h2>
                         <p>
@@ -93,6 +129,7 @@ export default function AddStock() {
                             <input
                                 type="text"
                                 id="productName"
+                                ref={productNameInput}
                                 name="productName"
                                 value={values.productName}
                                 placeholder="e.g. Wireless Mouse"
@@ -187,35 +224,6 @@ export default function AddStock() {
                         </button>
                     </div>
                 </form>
-            </section>
-
-            {/* Inventory Table */}
-            <section className="workspace-card" aria-labelledby="current-inventory-title">
-                <div className="workspace-card-header">
-                    <span className="workspace-card-icon"><FiPackage aria-hidden="true" /></span>
-                    <div>
-                        <h2 id="current-inventory-title">Current inventory</h2>
-                        <p>Review your catalog, edit item details, or remove products.</p>
-                    </div>
-                </div>
-                <InventoryTable<EditStockData>
-                    endpoint={API_ENDPOINTS.GET_STOCK_DATA}
-                    refresh={refresh}
-                    columns={stockColumns}
-                    controls={['edit', 'delete']}
-                    busy={isSubmitting}
-                    emptyState={{
-                        title: 'No inventory items yet',
-                        description: 'Add your first product above to make it available in your catalog.',
-                    }}
-                    onAction={({ _id, productName, productPrice, productQuantity }, action) => {
-                        if (action === 'edit') {
-                            setEditingId(_id);
-                            resetForm({ values: { productName, productPrice, productQuantity } });
-                        }
-                        if (action === 'delete') setStockToDelete({ _id, productName, productPrice, productQuantity });
-                    }}
-                />
             </section>
 
             {stockToDelete && (

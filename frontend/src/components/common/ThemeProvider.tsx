@@ -4,14 +4,16 @@ import './Theme.css';
 
 type ColorMode = 'light' | 'dark';
 
+export const DEFAULT_COLOR_MODE: ColorMode = 'dark';
 const storageKey = 'deep-inventory-color-mode';
 const ThemeContext = createContext<{ mode: ColorMode; toggleMode: () => void } | undefined>(undefined);
 
 function readMode(): ColorMode {
     try {
-        return localStorage.getItem(storageKey) === 'dark' ? 'dark' : 'light';
+        const storedMode = localStorage.getItem(storageKey);
+        return storedMode === 'light' || storedMode === 'dark' ? storedMode : DEFAULT_COLOR_MODE;
     } catch {
-        return 'light';
+        return DEFAULT_COLOR_MODE;
     }
 }
 

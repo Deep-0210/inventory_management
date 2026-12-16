@@ -3,29 +3,39 @@ import { useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector, logInUserAction, selectCurrentUser } from '../Store/Index';
 import { USER_ROLES } from '../constants/roles';
 import { APP_ROUTES } from '../constants/routes';
+import { API_ENDPOINTS } from '../constants/apiEndpoints';
+import { postRequest } from '../Service/Service';
+import { useToast } from './useToast';
 
 export const useAuth = () => {
     const navigate = useNavigate();
     const dispatch = useAppDispatch();
     const user = useAppSelector(selectCurrentUser);
-    const token = localStorage.getItem('token');
+    const { showError } = useToast();
 
-    const isAuthenticated = Boolean(token);
+    const isAuthenticated = Boolean(user);
     const role = user?.role;
 
     const isSuperVendor = role === USER_ROLES.SUPER_VENDOR;
     const isAdminVendor = role === USER_ROLES.ADMIN_VENDOR;
     const isPrivileged = isSuperVendor || isAdminVendor;
 
-    const logout = useCallback(() => {
-        localStorage.removeItem('token');
-        dispatch(logInUserAction.clearLogInUserData());
-        navigate(APP_ROUTES.ROOT, { replace: true });
-    }, [dispatch, navigate]);
+    const logout = useCallback(async () => {
+        try {
+            const response = await postRequest(API_ENDPOINTS.LOGOUT);
+            if (response.ok || response.status === 401) {
+                dispatch(logInUserAction.clearLogInUserData());
+                navigate(APP_ROUTES.ROOT, { replace: true });
+                return;
+            }
+        } catch {
+            // Keep the session visible if the server could not end it.
+        }
+        showError('Could not sign out. Please try again.');
+    }, [dispatch, navigate, showError]);
 
     return {
         user,
-        token,
         isAuthenticated,
         isSuperVendor,
         isPrivileged,

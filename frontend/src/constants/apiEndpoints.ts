@@ -1,7 +1,8 @@
 export const API_ENDPOINTS = {
     // Auth & User
     CHECK_USER_EXIST: 'auth/users/check-email',
-    LOGIN: 'auth/login',
+    LOGIN: 'auth/session',
+    LOGOUT: 'auth/logout',
     CURRENT_USER: 'auth/me',
     GENERATE_FORGOT_PASSWORD_OTP: 'auth/password-resets',
     CHECK_FORGOT_PASSWORD_OTP: 'auth/password-resets/verify',

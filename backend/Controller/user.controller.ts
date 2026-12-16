@@ -1,4 +1,7 @@
-import type { Request } from 'express';
+import type { NextFunction, Request, Response } from 'express';
+import { sessionCookieName, sessionCookieOptions } from '../Middleware/auth.middleware';
+import type { AuthenticatedRequest } from '../Middleware/auth.middleware';
+import { revokeSession, sessionMaxAge } from '../services/session.service';
 import {
     checkForgetPasswordOtpService,
     checkRegistrationOtpService,
@@ -11,13 +14,33 @@ import {
     updateUserPasswordService,
     userLoginService,
 } from '../services/user.service';
-import { handleAuthenticatedRequest, handleRequest } from '../Utils/responseHandler';
+import { handleAuthenticatedRequest, handleRequest, responseData } from '../Utils/responseHandler';
 
-export const checkUserExist = handleRequest((req) => checkUserExistService(req.body?.email));
+export const checkUserExist = handleAuthenticatedRequest((req, email) => checkUserExistService(email, req.body?.email));
 
 export const userLogIn = handleRequest((req) =>
     userLoginService({ email: req.body?.email, password: req.body?.password })
 );
+
+export async function startBrowserSession(req: Request, res: Response, next: NextFunction) {
+    try {
+        const { status, message, data } = await userLoginService({ email: req.body?.email, password: req.body?.password });
+        if (data) res.cookie(sessionCookieName, data, { ...sessionCookieOptions, maxAge: sessionMaxAge });
+        return responseData(res, status, message);
+    } catch (error) {
+        return next(error);
+    }
+}
+
+export async function endSession(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+        if (req.user) await revokeSession(req.user.sessionId);
+        res.clearCookie(sessionCookieName, sessionCookieOptions);
+        return responseData(res, 200, 'Signed out');
+    } catch (error) {
+        return next(error);
+    }
+}
 
 export const generateForgetPasswordOTP = handleRequest((req) =>
     generateForgetPasswordOtpService(req.body?.email)

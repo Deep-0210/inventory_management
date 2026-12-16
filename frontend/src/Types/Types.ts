@@ -45,6 +45,7 @@ export interface EditStockData {
     productName: string;
     productQuantity: string;
     productPrice: string;
+    availableQuantity?: number;
 }
 
 // Interface for update stock request
@@ -54,6 +55,7 @@ export interface StockRequest {
     productQuantity: string;
     status: string;
     _id: string;
+    requester?: { firstName: string; lastName: string } | null;
 }
 
 export type VendorData = LogInUserData & { _id: string };

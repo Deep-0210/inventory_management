@@ -73,11 +73,8 @@ export default function ForgotPassword() {
     initialValues: { userPassword: '' },
     validationSchema: yup.object({
       userPassword: yup.string().required('Enter a new password')
-        .min(6, 'Use at least six characters')
-        .matches(/[a-z]/, 'Include a lowercase letter')
-        .matches(/[A-Z]/, 'Include an uppercase letter')
-        .matches(/\d/, 'Include a number')
-        .matches(/[^\w]/, 'Include a special character'),
+        .min(15, 'Use at least 15 characters')
+        .test('byte-limit', 'Use no more than 72 bytes', (password) => new TextEncoder().encode(password).length <= 72),
     }),
     onSubmit: async ({ userPassword }) => {
       setError('');
@@ -182,7 +179,7 @@ export default function ForgotPassword() {
         <>
           <h1 className="account-title" id="account-title">Choose a new password</h1>
           <p className="account-description">
-            Use at least six characters, including uppercase and lowercase letters, a number, and a symbol.
+            Use at least 15 characters. A passphrase made of several words works well.
           </p>
 
           <form className="account-form" onSubmit={passwordForm.handleSubmit} noValidate>

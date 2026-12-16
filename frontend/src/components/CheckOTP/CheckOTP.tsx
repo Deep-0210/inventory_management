@@ -11,9 +11,10 @@ import { VendorRegistration } from '../../Types/Types';
 interface CheckOTPProps {
   registerData: VendorRegistration;
   onClose: () => void;
+  onVerified?: () => void;
 }
 
-export default function CheckOTP({ registerData, onClose }: CheckOTPProps) {
+export default function CheckOTP({ registerData, onClose, onVerified }: CheckOTPProps) {
   const { showError, showSuccess } = useToast();
   const { email, ...profile } = registerData;
   const { values, errors, handleChange, handleBlur, handleSubmit, touched, isSubmitting } = useFormik({
@@ -32,6 +33,7 @@ export default function CheckOTP({ registerData, onClose }: CheckOTPProps) {
         }
 
         showSuccess('Vendor account created');
+        onVerified?.();
         onClose();
       } catch {
         showError('Could not reach the inventory API');

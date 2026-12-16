@@ -1,73 +1,36 @@
-import { Request, Response } from "express";
-import { checkUserExist } from "../../Controller/user.controller";
-import { User } from "../../Models/user.model";
+import { User } from '../../Models/user.model';
+import { checkUserExistService } from '../../services/user.service';
 
-jest.mock("../../Models/user.model")
+jest.mock('../../Models/user.model');
 
-describe("User existence controller", () => {
-    let req: Partial<Request>;
-    let res: Partial<Response>;
+const manager = { email: 'admin@example.com', role: 'adminVendor' };
 
-    beforeEach(() => {
-        jest.clearAllMocks();
+beforeEach(() => {
+    jest.resetAllMocks();
+});
 
-        req = { body: {} } as Request,
-            res = {
-                status: jest.fn().mockReturnThis(),
-                json: jest.fn()
-            } as Partial<Response> as Response
-    })
+test('reports whether a checked email belongs to an existing account', async () => {
+    (User.findOne as jest.Mock).mockResolvedValueOnce(manager).mockResolvedValue({ email: 'vendor@example.com' });
+    const result = await checkUserExistService(manager.email, 'vendor@example.com');
+    expect(result).toEqual({ status: 200, message: 'User Already Exist' });
+});
 
-    test("return 200 if user exist", async () => {
-        req.body.email = "vendor@example.com";
-        (User.findOne as jest.Mock).mockResolvedValue({ email: "vendor@example.com" });
+test('reports a new email to authorized managers', async () => {
+    (User.findOne as jest.Mock).mockResolvedValueOnce(manager).mockResolvedValue(null);
+    const result = await checkUserExistService(manager.email, 'new-vendor@example.com');
+    expect(result).toEqual({ status: 200, message: 'New User' });
+});
 
-        await checkUserExist(req as Request, res as Response, jest.fn());
+test('validates the email before querying for the target account', async () => {
+    (User.findOne as jest.Mock).mockResolvedValue(manager);
+    const result = await checkUserExistService(manager.email, 'invalid-email');
+    expect(result.status).toBe(400);
+    expect(User.findOne).toHaveBeenCalledTimes(1);
+});
 
-        expect(User.findOne).toHaveBeenCalledWith({ email: "vendor@example.com" });
-        expect(res.status).toHaveBeenCalledWith(200);
-        expect(res.json).toHaveBeenCalledWith({
-            message: "User Already Exist"
-        })
-    });
-
-    test("return New user if user not exist", async () => {
-        req.body.email = "new-vendor@example.com";
-        (User.findOne as jest.Mock).mockResolvedValue(null);
-
-        await checkUserExist(req as Request, res as Response, jest.fn());
-
-        expect(User.findOne).toHaveBeenCalledWith({ email: "new-vendor@example.com" });
-        expect(res.status).toHaveBeenCalledWith(200);
-        expect(res.json).toHaveBeenCalledWith({
-            message: "New User"
-        })
-    });
-
-    test("check invalid email", async () => {
-        req.body.email = "invalid-email";
-
-        await checkUserExist(req as Request, res as Response, jest.fn());
-
-        expect(User.findOne).not.toHaveBeenCalled();
-        expect(res.status).toHaveBeenCalledWith(400);
-        expect(res.json).toHaveBeenCalledWith(
-            expect.objectContaining({
-                message: expect.any(String)
-            })
-        );
-    })
-
-    test("Check valid email message and get use exist message", async () => {
-        req.body.email = "vendor@example.com";
-
-        (User.findOne as jest.Mock).mockResolvedValue({ email: req.body.email });
-
-        await checkUserExist(req as Request, res as Response, jest.fn());
-
-        expect(res.status).toHaveBeenCalledWith(200);
-        expect(res.json).toHaveBeenCalledWith({
-            message: "User Already Exist"
-        })
-    })
-})
+test('ordinary vendors cannot check whether another account exists', async () => {
+    (User.findOne as jest.Mock).mockResolvedValue({ ...manager, role: 'vendor' });
+    const result = await checkUserExistService(manager.email, 'vendor@example.com');
+    expect(result.status).toBe(403);
+    expect(User.findOne).toHaveBeenCalledTimes(1);
+});

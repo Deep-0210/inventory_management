@@ -1,0 +1,207 @@
+.vendor-workspace {
+    grid-template-columns: minmax(0, 1.85fr) minmax(18rem, 1fr);
+    align-items: start;
+    gap: 24px;
+}
+
+.vendor-workspace .workspace-hero {
+    grid-column: 1 / -1;
+    min-height: 230px;
+    padding: clamp(24px, 4vw, 44px);
+    border: 1px solid #304560;
+    background-image:
+        linear-gradient(90deg, #10233f 4%, #10233f 26%, rgb(16 35 63 / 66%) 58%, rgb(16 35 63 / 12%)),
+        url("../Images/inventory-warehouse.jpg");
+    background-size: cover, 78% auto;
+    background-position: center, right 59%;
+}
+
+.vendor-workspace .workspace-hero p {
+    max-width: 42ch;
+}
+
+.vendor-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 21px;
+}
+
+.vendor-hero-actions .vendor-catalog-link {
+    background: #ffd399;
+    color: #282035;
+}
+
+.vendor-hero-actions .vendor-catalog-link:hover {
+    background: #ffe2b8;
+}
+
+.vendor-hero-actions .vendor-history-link {
+    border: 1px solid #7589a5;
+    background: #162d49;
+    color: #edf3fc;
+}
+
+.vendor-hero-actions .vendor-history-link:hover {
+    background: #263e5b;
+}
+
+.vendor-workspace .workspace-card {
+    border-radius: 18px;
+}
+
+.vendor-catalog,
+.vendor-request-history {
+    display: grid;
+    gap: 12px;
+    margin: 0 22px 22px;
+    padding: 0;
+    list-style: none;
+}
+
+.vendor-catalog {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.vendor-catalog-item,
+.vendor-request-history li {
+    min-width: 0;
+    padding: 15px;
+    border: 1px solid var(--theme-border);
+    border-radius: 12px;
+    background: var(--theme-soft);
+}
+
+.vendor-catalog-item {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+}
+
+.vendor-catalog-item:focus-within,
+.vendor-catalog-item:hover {
+    border-color: var(--theme-border-strong);
+    background: var(--theme-hover);
+}
+
+.vendor-item-heading,
+.vendor-history-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.vendor-history-heading {
+    justify-content: space-between;
+    align-items: flex-start;
+}
+
+.vendor-item-heading h3,
+.vendor-history-heading h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 750;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.vendor-item-details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0;
+    padding-block: 10px 2px;
+    border-top: 1px solid var(--theme-border);
+}
+
+.vendor-history-heading + .vendor-item-details {
+    margin-top: 10px;
+}
+
+.vendor-item-details dt {
+    color: var(--theme-muted);
+    font-size: 0.8rem;
+}
+
+.vendor-item-details dd {
+    margin: 4px 0 0;
+    font-size: 0.94rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.vendor-request-button {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: auto;
+    padding-inline: 12px;
+    border: 1px solid var(--theme-border-strong);
+    border-radius: 8px;
+    background: var(--theme-panel);
+    color: var(--theme-accent);
+    font-weight: 700;
+}
+
+.vendor-request-button:hover,
+.vendor-request-button:focus-visible {
+    border-color: var(--theme-primary);
+    background: var(--theme-primary);
+    color: var(--theme-primary-text);
+}
+
+.vendor-workspace #my-requests > .workspace-empty {
+    min-height: 180px;
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+}
+
+.vendor-request-dialog .workspace-request-heading p {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-wrap: anywhere;
+}
+
+.vendor-request-dialog .workspace-request-heading svg {
+    flex-shrink: 0;
+    color: var(--theme-accent);
+}
+
+@media (max-width: 860px) {
+    .vendor-workspace {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .vendor-workspace .workspace-hero {
+        min-height: 196px;
+        background-size: cover;
+    }
+}
+
+@media (max-width: 480px) {
+    .vendor-workspace {
+        gap: 14px;
+    }
+
+    .vendor-workspace .workspace-hero {
+        padding: 20px;
+        background-image:
+            linear-gradient(90deg, rgb(16 35 63 / 96%), rgb(16 35 63 / 74%)),
+            url("../Images/inventory-warehouse.jpg");
+        background-position: center, right center;
+    }
+
+    .vendor-catalog {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .vendor-catalog,
+    .vendor-request-history {
+        margin: 0 12px 12px;
+    }
+}

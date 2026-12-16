@@ -4,7 +4,9 @@ The React and TypeScript application provides sign-in, password recovery, vendor
 
 ## Local development
 
-Run `npm ci` followed by `npm start` in this directory. The development server listens on port 3000. The API defaults to `http://localhost:3005`. Set `REACT_APP_API` in `.env` before starting or building to use another API. For separate production deployments, set `CLIENT_ORIGIN` on the backend to the frontend's origin.
+Run `npm ci` followed by `npm start` in this directory. The development server listens on port 3000. The local API defaults to `http://localhost:3005`. Set `REACT_APP_API` in `.env` to use a different development API.
+
+Production browser requests use the same-origin `/api` path. The rewrite in `vercel.json` forwards it to the backend so the browser can use a first-party HttpOnly session cookie. Set the backend's `CLIENT_ORIGIN` to the frontend origin. Update the rewrite destination if the API hostname changes.
 
 Run `npm run lint`, `npm run type-check`, `npm test -- --watchAll=false`, and `npm run build` before opening a pull request.
 

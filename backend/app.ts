@@ -12,8 +12,14 @@ import type { AppError } from './types/error.type';
 
 export const app = express();
 
+if (process.env.VERCEL === '1') app.set('trust proxy', 1);
+
 app.use(helmet());
-app.use(cors({ origin: config.CLIENT_ORIGIN.includes('*') ? '*' : config.CLIENT_ORIGIN }));
+app.use(cors({ origin: config.CLIENT_ORIGIN.filter((origin) => origin !== '*'), credentials: true }));
+app.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+});
 if (!config.IS_TEST) {
     app.use(rateLimit({
         windowMs: 60_000,
@@ -56,7 +62,7 @@ app.use((error: AppError, req: Request, res: Response, next: NextFunction) => {
     if (status === 413) return responseData(res, 413, 'Request body is too large');
     if (status === 415) return responseData(res, 415, 'Unsupported request encoding');
 
-    console.error(`Unhandled error on ${req.method} ${req.path}:`, error);
+    console.error(`Unhandled API error during ${req.method}:`, error.name);
     return responseData(res, 500, 'Internal Server Error');
 });
 

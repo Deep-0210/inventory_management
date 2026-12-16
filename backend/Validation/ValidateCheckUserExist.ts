@@ -4,8 +4,7 @@ const email = joi.string().email({ tlds: false }).required();
 const emailSchema = joi.object({ email });
 const loginSchema = joi.object({ email, password: joi.string().required() });
 const newPasswordSchema = loginSchema.keys({
-    password: joi.string().min(6).max(72, 'utf8').required()
-        .pattern(/[0-9]/).pattern(/[a-z]/).pattern(/[A-Z]/).pattern(/[^\w]/),
+    password: joi.string().min(15).max(72, 'utf8').required(),
 });
 const otpSchema = joi.string().pattern(/^\d{6}$/).required();
 

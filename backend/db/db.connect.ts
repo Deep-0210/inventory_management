@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import config from '../config';
 import { otpModel } from '../Models/otp.model';
+import { Session } from '../Models/session.model';
 import { User } from '../Models/user.model';
 
 let connection: Promise<void> | undefined;
@@ -13,7 +14,7 @@ export function connectDb(): Promise<void> {
             autoIndex: true,
             serverSelectionTimeoutMS: 5_000,
         });
-        await Promise.all([otpModel.init(), User.init()]);
+        await Promise.all([otpModel.init(), Session.init(), User.init()]);
     })().catch((error: unknown) => {
         connection = undefined;
         throw error;
