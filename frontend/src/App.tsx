@@ -8,6 +8,7 @@ import LogIn from './components/UserLogIn/UserLogIn';
 import ForgotPassword from './components/ForgotPassword/ForgotPassword';
 
 import ErrorBoundary from './components/common/ErrorBoundary';
+import LoadingIndicator from './components/common/LoadingIndicator';
 import { ThemeProvider, useTheme } from './components/common/ThemeProvider';
 import ProtectedRoute from './components/routes/ProtectedRoute';
 import PublicRoute from './components/routes/PublicRoute';
@@ -69,8 +70,8 @@ function AppContent() {
 
   return (
     <ErrorBoundary>
-      {checkingSession ? <p className="p-6" role="status">Loading your account…</p> : <Router>
-        <Suspense fallback={<p className="p-6" role="status">Loading…</p>}>
+      {checkingSession ? <LoadingIndicator label="Loading your account" fullPage /> : <Router>
+        <Suspense fallback={<LoadingIndicator label="Loading page" fullPage />}>
           <Routes>
             {/* Public Routes (redirect to dashboard if already authenticated) */}
             <Route element={<PublicRoute />}>

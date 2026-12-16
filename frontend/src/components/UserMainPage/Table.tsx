@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { FiAlertCircle, FiArrowRight, FiInbox, FiPackage } from 'react-icons/fi';
 import { getUserRoleLabel } from '../../constants/roles';
 import { getRequest } from '../../Service/Service';
+import LoadingIndicator from '../common/LoadingIndicator';
 
 export type TableAction = 'edit' | 'delete' | 'request' | 'accept' | 'reject';
 
@@ -91,12 +92,7 @@ export default function InventoryTable<T extends { _id: string }>({
     }, [endpoint, refresh, retry]);
 
     if (loading) {
-        return (
-            <div className="workspace-empty" role="status">
-                <span className="workspace-empty-icon"><FiPackage aria-hidden="true" /></span>
-                <strong>Loading records…</strong>
-            </div>
-        );
+        return <LoadingIndicator label="Loading records" />;
     }
     if (error) {
         return (
