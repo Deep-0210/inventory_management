@@ -9,3 +9,9 @@ const stockSchema = joi.object<{ productName: string; productQuantity: number; p
 
 export const validateAddStockData = (data: object) => stockSchema.validate(data);
 export const validateStockQuantity = (value: unknown) => quantity.validate(value);
+
+export function readCatalogQuantity(value: string): number | undefined {
+    const amount = /^(\d+)(?:\s*\p{L}+)?$/u.exec(value.trim())?.[1];
+    const units = Number(amount);
+    return Number.isSafeInteger(units) ? units : undefined;
+}

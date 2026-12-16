@@ -4,7 +4,7 @@ import { Stock } from '../Models/stock.model';
 import { RequestedStock } from '../Models/stockRequest.model';
 import { StockType } from '../types/stock.type';
 import { canManageVendors } from '../types/user.types';
-import { validateAddStockData } from '../Validation/ValidateNewStockData';
+import { readCatalogQuantity, validateAddStockData } from '../Validation/ValidateNewStockData';
 import { SendStockResponse } from '../View/sendStockResponse';
 import { userMail } from './mail.service';
 
@@ -29,7 +29,11 @@ export async function getAdminStockService(email: string) {
     const data = vendor.vendorRef && !vendor.vendorRef.equals(vendor._id)
         ? await Stock.find({ vendorId: vendor.vendorRef }).select(stockFields).lean()
         : [];
-    return { status: 200, message: 'Admin stock data fetched successfully', data };
+    const catalog = data.map((item) => ({
+        ...item,
+        availableQuantity: readCatalogQuantity(item.productQuantity),
+    }));
+    return { status: 200, message: 'Admin stock data fetched successfully', data: catalog };
 }
 
 async function getReceivedRequests(email: string, pending: boolean) {
@@ -38,8 +42,11 @@ async function getReceivedRequests(email: string, pending: boolean) {
     if (!canManageVendors(vendor.role)) return forbidden;
 
     const status = pending ? 'pending' : { $in: ['accepted', 'rejected', 'Accepted', 'Rejected'] };
-    const data = await RequestedStock.find({ attendantId: vendor._id, status })
-        .select(requestFields).sort({ createdAt: -1 }).lean();
+    const requests = await RequestedStock.find({ attendantId: vendor._id, status })
+        .select(`${requestFields} requestedId`)
+        .populate<{ requestedId: { firstName: string; lastName: string } | null }>('requestedId', 'firstName lastName -_id')
+        .sort({ createdAt: -1 }).lean();
+    const data = requests.map(({ requestedId, ...item }) => ({ ...item, requester: requestedId }));
     return { status: 200, message: pending ? 'Pending Stock Data' : 'Responded Stock Data', data };
 }
 

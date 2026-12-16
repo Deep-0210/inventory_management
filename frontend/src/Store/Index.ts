@@ -15,6 +15,11 @@ const logInUserDataSlice = createSlice({
         logInUserData(state, action: PayloadAction<LogInUserData>) {
             state.currentUser = action.payload;
         },
+        refreshUserData(state, action: PayloadAction<LogInUserData>) {
+            if (state.currentUser && state.currentUser._id === action.payload._id) {
+                state.currentUser = action.payload;
+            }
+        },
         clearLogInUserData(state) {
             state.currentUser = null;
         },

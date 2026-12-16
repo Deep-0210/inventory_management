@@ -11,22 +11,19 @@ import { logInUserAction, useAppDispatch } from '../../Store/Index';
 import type { LogInUserData } from '../../Types/Types';
 import ThemeToggle from '../common/ThemeToggle';
 import RegisterUserData from '../UserRegistration/RegisterUserData';
-import SignUp from '../UserSignUp/SignUp';
 
-export const Header = () => {
+export const Header = ({ onInvite }: { onInvite: () => void }) => {
     const dispatch = useAppDispatch();
     const { user, isPrivileged, logout } = useAuth();
     const { showSuccess, showError } = useToast();
-    const [openSignUpModal, setOpenSignUpModal] = useState(false);
     const [openProfileModal, setOpenProfileModal] = useState(false);
     const displayName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || 'Profile';
 
     const refreshUser = async () => {
-        const token = localStorage.getItem('token');
         try {
             const response = await getRequest<LogInUserData>(API_ENDPOINTS.CURRENT_USER);
-            if (response.ok && response.data && token === localStorage.getItem('token')) {
-                dispatch(logInUserAction.logInUserData(response.data));
+            if (response.ok && response.data) {
+                dispatch(logInUserAction.refreshUserData(response.data));
             }
         } catch {
             showError('Could not refresh your profile');
@@ -52,7 +49,7 @@ export const Header = () => {
 
                 <nav aria-label="Main navigation" className="workspace-nav">
                     <NavLink to={APP_ROUTES.REQUEST_STOCK} className="workspace-nav-link">
-                        <FiClipboard aria-hidden="true" /> Request stock
+                        <FiClipboard aria-hidden="true" /> {isPrivileged ? 'Requests' : 'Request stock'}
                     </NavLink>
 
                     {isPrivileged && (
@@ -73,7 +70,7 @@ export const Header = () => {
                         <button
                             type="button"
                             className="workspace-header-action"
-                            onClick={() => setOpenSignUpModal(true)}
+                            onClick={onInvite}
                             aria-label="Create user"
                         >
                             <FiUserPlus aria-hidden="true" /> <span>Create user</span>
@@ -97,7 +94,6 @@ export const Header = () => {
                 </div>
             </div>
 
-            <SignUp open={openSignUpModal} onClose={() => setOpenSignUpModal(false)} />
             <RegisterUserData
                 targetUser={user ?? undefined}
                 open={openProfileModal}

@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import './App.css';
 import { BrowserRouter as Router, Route, Routes, Navigate } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
@@ -14,7 +14,11 @@ import PublicRoute from './components/routes/PublicRoute';
 import RoleRoute from './components/routes/RoleRoute';
 
 import { APP_ROUTES } from './constants/routes';
+import { API_ENDPOINTS } from './constants/apiEndpoints';
 import { USER_ROLES } from './constants/roles';
+import { getRequest } from './Service/Service';
+import { logInUserAction, useAppDispatch } from './Store/Index';
+import type { LogInUserData } from './Types/Types';
 
 const VendorList = lazy(() => import('./components/UserMainPage/VendorList'));
 const AddStock = lazy(() => import('./components/UserMainPage/AddStock'));
@@ -23,10 +27,49 @@ const MainLayout = lazy(() => import('./components/layout/MainLayout'));
 
 function AppContent() {
   const { mode } = useTheme();
+  const dispatch = useAppDispatch();
+  const [checkingSession, setCheckingSession] = useState(true);
+  const [sessionError, setSessionError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const restoreSession = async () => {
+      try {
+        const response = await getRequest<LogInUserData>(API_ENDPOINTS.CURRENT_USER, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        if (response.ok && response.data) {
+          dispatch(logInUserAction.logInUserData(response.data));
+        } else if (response.status !== 401 && response.status !== 404) {
+          setSessionError(response.message || 'Could not load your account.');
+        }
+      } catch {
+        if (!controller.signal.aborted) setSessionError('Could not reach the inventory API.');
+      } finally {
+        if (!controller.signal.aborted) setCheckingSession(false);
+      }
+    };
+    void restoreSession();
+    return () => controller.abort();
+  }, [attempt, dispatch]);
+
+  useEffect(() => {
+    try {
+      localStorage.removeItem('token');
+    } catch {
+      // The app can sign in when browser storage is restricted.
+    }
+  }, []);
+
+  const retrySession = () => {
+    setSessionError('');
+    setCheckingSession(true);
+    setAttempt((previous) => previous + 1);
+  };
 
   return (
     <ErrorBoundary>
-      <Router>
+      {checkingSession ? <p className="p-6" role="status">Loading your account…</p> : <Router>
         <Suspense fallback={<p className="p-6" role="status">Loading…</p>}>
           <Routes>
             {/* Public Routes (redirect to dashboard if already authenticated) */}
@@ -37,8 +80,7 @@ function AppContent() {
               <Route path={APP_ROUTES.FORGOT_PASSWORD_ALIAS} element={<ForgotPassword />} />
             </Route>
 
-            {/* Protected Routes (require auth token) */}
-            <Route element={<ProtectedRoute />}>
+            <Route element={<ProtectedRoute error={sessionError} onRetry={retrySession} />}>
               <Route element={<MainLayout />}>
                 <Route path={APP_ROUTES.REQUEST_STOCK} element={<GetAvailableStock />} />
 
@@ -66,7 +108,7 @@ function AppContent() {
             <Route path="*" element={<Navigate to={APP_ROUTES.ROOT} replace />} />
           </Routes>
         </Suspense>
-      </Router>
+      </Router>}
       <ToastContainer limit={3} theme={mode} />
     </ErrorBoundary>
   );

@@ -13,9 +13,10 @@ import RegisterUserData from '../UserRegistration/RegisterUserData';
 interface SignUpProps {
     open: boolean;
     onClose: () => void;
+    onCreated?: () => void;
 }
 
-export default function SignUp({ open, onClose }: SignUpProps) {
+export default function SignUp({ open, onClose, onCreated }: SignUpProps) {
     const { showError } = useToast();
     const [showPassword, setShowPassword] = useState(false);
     const [registration, setRegistration] = useState<{ email: string; password: string }>();
@@ -26,11 +27,8 @@ export default function SignUp({ open, onClose }: SignUpProps) {
             validationSchema: yup.object({
                 userEmail: yup.string().trim().email('Enter a valid email').required('Email is required'),
                 userPassword: yup.string().required('Password is required')
-                    .min(6, 'Use at least six characters')
-                    .matches(/[a-z]/, 'Include a lowercase letter')
-                    .matches(/[A-Z]/, 'Include an uppercase letter')
-                    .matches(/\d/, 'Include a number')
-                    .matches(/[^\w]/, 'Include a special character'),
+                    .min(15, 'Use at least 15 characters')
+                    .test('byte-limit', 'Use no more than 72 bytes', (password) => new TextEncoder().encode(password).length <= 72),
             }),
             onSubmit: async ({ userEmail, userPassword }) => {
                 const email = userEmail.trim();
@@ -165,7 +163,7 @@ export default function SignUp({ open, onClose }: SignUpProps) {
             </ThemedDialog>
 
             {registration && (
-                <RegisterUserData registration={registration} open onClose={() => setRegistration(undefined)} />
+                <RegisterUserData registration={registration} open onClose={() => setRegistration(undefined)} onSaved={onCreated} />
             )}
         </>
     );

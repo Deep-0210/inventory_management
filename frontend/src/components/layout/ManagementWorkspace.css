@@ -1,0 +1,262 @@
+.management-workspace {
+    align-items: start;
+    gap: 22px;
+}
+
+.management-grid,
+.management-overview,
+.management-inventory {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(18rem, 1fr);
+    align-items: start;
+    gap: 22px;
+}
+
+.management-overview > :is(.workspace-hero, .management-grid),
+.management-inventory > .workspace-hero {
+    grid-column: 1 / -1;
+}
+
+.management-workspace .workspace-hero {
+    min-height: 150px;
+    padding: clamp(22px, 3.5vw, 36px);
+    border: 1px solid #304560;
+    background-image:
+        linear-gradient(90deg, #10233f 20%, rgb(16 35 63 / 92%) 51%, rgb(16 35 63 / 50%)),
+        url("../Images/inventory-warehouse.jpg");
+    background-position: center, right 57%;
+}
+
+.management-workspace .workspace-hero h1 {
+    font-size: clamp(1.95rem, 4vw, 2.75rem);
+}
+
+.management-hero-actions,
+.management-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.management-workspace .management-primary {
+    background: #ffd399;
+    color: #282035;
+}
+
+.management-workspace .management-primary:hover {
+    background: #ffe2b8;
+}
+
+.management-workspace .management-secondary {
+    border: 1px solid #7a90ad;
+    background: #162d49;
+    color: #edf3fc;
+}
+
+.management-workspace .management-secondary:hover {
+    background: #263e5b;
+}
+
+.management-records {
+    display: grid;
+    gap: 10px;
+    margin: 0 22px 22px;
+    padding: 0;
+    list-style: none;
+}
+
+.management-record {
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--theme-border);
+    border-radius: 12px;
+    background: var(--theme-soft);
+}
+
+.management-record-heading {
+    display: flex;
+    min-width: 0;
+    align-items: flex-start;
+    gap: 11px;
+}
+
+.management-record-heading h3 {
+    font-size: 1rem;
+    font-weight: 750;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.management-record-heading p,
+.vendor-directory-meta p {
+    margin-top: 3px;
+    color: var(--theme-muted);
+    font-size: 0.82rem;
+    overflow-wrap: anywhere;
+}
+
+.management-record-heading .workspace-badge {
+    margin-inline-start: auto;
+}
+
+.management-record-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px 14px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--theme-border);
+}
+
+.management-record-details {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 8px 23px;
+    margin: 0;
+}
+
+.management-record-details dt {
+    color: var(--theme-muted);
+    font-size: 0.78rem;
+}
+
+.management-record-details dd {
+    margin: 2px 0 0;
+    font-size: 0.91rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.management-workspace .management-actions button {
+    min-height: 44px;
+}
+
+.management-workspace .management-actions svg {
+    display: block;
+    flex-shrink: 0;
+}
+
+.management-stock-editor .workspace-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.management-stock-editor .workspace-request-field:first-child {
+    grid-column: 1 / -1;
+}
+
+.vendor-directory-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 28rem) minmax(10rem, 14rem);
+    align-items: end;
+    gap: 12px;
+    margin: 0 22px 16px;
+}
+
+.vendor-directory-filters .workspace-request-field {
+    min-width: 0;
+    margin-top: 0;
+}
+
+.vendor-directory-search {
+    position: relative;
+}
+
+.vendor-directory-search svg {
+    position: absolute;
+    top: 50%;
+    left: 12px;
+    transform: translateY(-50%);
+    color: var(--theme-muted);
+    pointer-events: none;
+}
+
+.vendor-directory-search input {
+    padding-left: 36px;
+}
+
+.vendor-directory-filters select {
+    min-height: 46px;
+    padding: 8px 12px;
+    border: 1px solid var(--theme-border-strong);
+    border-radius: 8px;
+    background: var(--theme-input);
+    color: var(--theme-text);
+}
+
+.vendor-directory-entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+}
+
+.vendor-directory-role {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--theme-alt);
+    color: var(--theme-accent);
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.vendor-directory-meta p {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.vendor-directory-meta svg {
+    flex-shrink: 0;
+}
+
+@media (max-width: 850px) {
+    .management-grid,
+    .management-overview,
+    .management-inventory {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 620px) {
+    .management-workspace,
+    .management-grid {
+        gap: 14px;
+    }
+
+    .vendor-directory-entry {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 9px;
+    }
+
+    .vendor-directory-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 10px;
+    }
+
+    .vendor-directory-meta p {
+        margin-top: 0;
+    }
+}
+
+@media (max-width: 480px) {
+    .management-records {
+        margin: 0 12px 12px;
+    }
+
+    .management-workspace .workspace-hero {
+        background-position: center, right center;
+    }
+
+    .vendor-directory-filters {
+        grid-template-columns: minmax(0, 1fr);
+        margin-inline: 12px;
+    }
+}

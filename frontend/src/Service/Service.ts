@@ -1,17 +1,11 @@
 import axios, { AxiosRequestConfig } from 'axios';
 import type { ApiResponse } from '../Types/Types';
 
-const apiBaseUrl = process.env.REACT_APP_API || process.env.REACT_APP_API_URL || 'http://localhost:3005';
+const apiBaseUrl = process.env.NODE_ENV === 'production'
+    ? '/api'
+    : process.env.REACT_APP_API || process.env.REACT_APP_API_URL || 'http://localhost:3005';
 
-export const apiClient = axios.create({ baseURL: apiBaseUrl, timeout: 20_000 });
-
-apiClient.interceptors.request.use((config) => {
-    const token = localStorage.getItem('token');
-    if (token && config.headers) {
-        config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-});
+export const apiClient = axios.create({ baseURL: apiBaseUrl, timeout: 20_000, withCredentials: true });
 
 type ApiResult<T> = ApiResponse<T> & { status: number; ok: boolean; message: string };
 

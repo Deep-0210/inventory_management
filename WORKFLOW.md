@@ -15,7 +15,7 @@
 | Manage own catalog or answer assigned stock requests | — | Yes | Yes |
 | Invite child accounts | — | Vendor or admin vendor | Any supported role |
 | Edit a direct child account | — | Up to own role | Any supported role |
-| Remove accounts | — | Direct child accounts up to own role | Other accounts |
+| Remove accounts | — | Direct child accounts up to own role | Direct child accounts of any supported role |
 
 Edit operations keep account email addresses and the actor's own role fixed. The API checks permissions even when the frontend hides an action.
 

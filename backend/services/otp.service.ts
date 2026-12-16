@@ -13,6 +13,7 @@ interface OtpTarget {
 }
 
 const lifetimeMs = 10 * 60 * 1000;
+const recoveryResendMs = 60 * 1000;
 const maxAttempts = 5;
 
 const getScope = ({ email, purpose, issuer, role }: OtpTarget) =>
@@ -27,10 +28,14 @@ export async function sendOtp(target: OtpTarget, renderEmail: (code: string) => 
     const otp = getDigest(scope, code);
 
     const replacement = { scope, otp, email: target.email, otpType: target.purpose, attempts: 0 };
+    const filter = target.purpose === 'forgotOtp'
+        ? { scope, createdAt: { $lte: new Date(Date.now() - recoveryResendMs) } }
+        : { scope };
     try {
-        await otpModel.findOneAndReplace({ scope }, replacement, { upsert: true });
+        await otpModel.findOneAndReplace(filter, replacement, { upsert: true });
     } catch (error) {
         if (!(error instanceof Error && 'code' in error && error.code === 11000)) throw error;
+        if (target.purpose === 'forgotOtp') return true;
         await otpModel.findOneAndReplace({ scope }, replacement);
     }
 

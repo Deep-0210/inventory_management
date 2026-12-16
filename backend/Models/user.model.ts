@@ -10,6 +10,7 @@ interface UserRegister {
     city: string
     role: UserRole,
     password: string
+    sessionVersion?: string;
 }
 
 const UserSchema = new mongoose.Schema<UserRegister>({
@@ -20,7 +21,8 @@ const UserSchema = new mongoose.Schema<UserRegister>({
     country: { type: String, required: true },
     city: { type: String, required: true },
     role: { type: String, required: true, enum: USER_ROLES },
-    password: { type: String, required: true }
+    password: { type: String, required: true, select: false },
+    sessionVersion: { type: String, select: false }
 },
     { timestamps: true }
 );

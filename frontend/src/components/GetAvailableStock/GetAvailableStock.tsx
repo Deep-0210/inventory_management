@@ -3,13 +3,18 @@ import type { FormEvent, ReactNode } from 'react';
 import { DialogBody, DialogFooter, DialogHeader } from '@material-tailwind/react';
 import { FiArrowDown, FiArrowRight, FiCheckCircle, FiClipboard, FiClock, FiPackage } from 'react-icons/fi';
 import type { IconType } from 'react-icons';
+import { Link } from 'react-router-dom';
 import { API_ENDPOINTS } from '../../constants/apiEndpoints';
+import { APP_ROUTES } from '../../constants/routes';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { patchRequest, postRequest } from '../../Service/Service';
 import type { EditStockData, StockRequest } from '../../Types/Types';
 import ThemedDialog from '../common/ThemedDialog';
 import InventoryTable, { requestColumns, stockColumns } from '../UserMainPage/Table';
+import IncomingRequestList from './IncomingRequestList';
+import { VendorCatalog, VendorRequestHistory } from './VendorStockLists';
+import './VendorWorkspace.css';
 
 interface StockSectionProps {
   id: string;
@@ -35,7 +40,7 @@ function StockSection({ id, title, description, icon: Icon, children }: StockSec
 }
 
 export default function GetAvailableStock() {
-  const { user, isPrivileged } = useAuth();
+  const { user, isPrivileged, isSuperVendor } = useAuth();
   const { showSuccess, showError } = useToast();
   const [requestData, setRequestData] = useState<EditStockData>();
   const [quantity, setQuantity] = useState('');
@@ -44,9 +49,16 @@ export default function GetAvailableStock() {
   const [responding, setResponding] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const hasParentVendor = Boolean(user?.vendorRef && user.vendorRef !== user._id);
+  const isTopLevelSuperVendor = isSuperVendor && !hasParentVendor;
 
   const handleClose = () => {
     if (!sending) setRequestData(undefined);
+  };
+
+  const openRequest = (item: EditStockData) => {
+    setQuantity('');
+    setRequestError('');
+    setRequestData(item);
   };
 
   const sendStockRequest = async (event: FormEvent<HTMLFormElement>) => {
@@ -60,7 +72,7 @@ export default function GetAvailableStock() {
       return;
     }
 
-    const availableQuantity = Number(requestData.productQuantity);
+    const availableQuantity = requestData.availableQuantity ?? Number(requestData.productQuantity);
     if (Number.isSafeInteger(availableQuantity) && requestedQuantity > availableQuantity) {
       setRequestError('Enter a quantity within the available stock.');
       return;
@@ -107,7 +119,7 @@ export default function GetAvailableStock() {
   };
 
   return (
-    <div className="workspace-requests">
+    <div className={isPrivileged ? 'workspace-requests management-workspace management-overview' : 'workspace-requests vendor-workspace'}>
       <section className="workspace-hero" aria-labelledby="stock-workspace-title">
         <div>
           <h1 id="stock-workspace-title">{isPrivileged ? 'Stock requests' : 'Request stock'}</h1>
@@ -116,39 +128,75 @@ export default function GetAvailableStock() {
               ? 'Review incoming requests and track the decisions you make.'
               : 'Browse your vendor’s catalog and track the stock requests you send.'}
           </p>
+          {!isPrivileged && hasParentVendor && (
+            <div className="vendor-hero-actions">
+              <a className="workspace-hero-link vendor-catalog-link" href="#available-stock">
+                Browse stock <FiArrowDown aria-hidden="true" />
+              </a>
+              <a className="workspace-hero-link vendor-history-link" href="#my-requests">
+                <FiClipboard aria-hidden="true" /> My requests
+              </a>
+            </div>
+          )}
         </div>
-        {hasParentVendor && (
-          <a className="workspace-hero-link" href="#my-requests">
-            My requests <FiArrowDown aria-hidden="true" />
-          </a>
+        {isPrivileged && (
+          <div className="management-hero-actions">
+            <a className="workspace-hero-link management-primary" href="#pending-stock-requests">
+              Review pending <FiArrowDown aria-hidden="true" />
+            </a>
+            {hasParentVendor && (
+              <a className="workspace-hero-link management-secondary" href="#available-stock">
+                Browse parent stock
+              </a>
+            )}
+            {isTopLevelSuperVendor && (
+              <Link className="workspace-hero-link management-secondary" to={APP_ROUTES.ADD_STOCK}>
+                <FiPackage aria-hidden="true" /> Manage inventory
+              </Link>
+            )}
+          </div>
         )}
       </section>
 
       {isPrivileged && (
-        <StockSection
-          id="pending-stock-requests"
-          title="Pending requests"
-          description="Review stock requests from your vendors."
-          icon={FiClock}
-        >
-          <InventoryTable<StockRequest>
-            endpoint={API_ENDPOINTS.GET_PENDING_STOCK_REQUESTS}
-            refresh={refresh}
-            columns={requestColumns}
-            controls={['accept', 'reject']}
-            busy={responding}
-            onAction={(item, action) => {
-              if (action === 'accept' || action === 'reject') void respondToRequest(item._id, action);
-            }}
-            emptyState={{ title: 'No pending requests', description: 'New requests from your vendors will appear here.' }}
-          />
-        </StockSection>
+        <div className="management-grid">
+          <StockSection
+            id="pending-stock-requests"
+            title="Pending requests"
+            description="Accept or reject requests from your vendors."
+            icon={FiClock}
+          >
+            <InventoryTable<StockRequest>
+              endpoint={API_ENDPOINTS.GET_PENDING_STOCK_REQUESTS}
+              refresh={refresh}
+              columns={requestColumns}
+              renderRows={(requests) => (
+                <IncomingRequestList requests={requests} busy={responding} onDecision={respondToRequest} />
+              )}
+              emptyState={{ title: 'No pending requests', description: 'New requests from your vendors will appear here.' }}
+            />
+          </StockSection>
+          <StockSection
+            id="responded-stock-requests"
+            title="Responded requests"
+            description="See the requests you’ve accepted or rejected."
+            icon={FiCheckCircle}
+          >
+            <InventoryTable<StockRequest>
+              endpoint={API_ENDPOINTS.GET_RESPONDED_STOCK_REQUESTS}
+              refresh={refresh}
+              columns={requestColumns}
+              renderRows={(requests) => <IncomingRequestList requests={requests} />}
+              emptyState={{ title: 'No responses yet', description: 'Requests you respond to will appear here.' }}
+            />
+          </StockSection>
+        </div>
       )}
 
       {(hasParentVendor || !isPrivileged) && (
         <StockSection
           id="available-stock"
-          title="Available stock"
+          title={isPrivileged ? 'Parent catalog' : 'Available stock'}
           description="Select an item to request it from your vendor."
           icon={FiPackage}
         >
@@ -157,12 +205,7 @@ export default function GetAvailableStock() {
               endpoint={API_ENDPOINTS.GET_PARENT_STOCK}
               refresh={refresh}
               columns={stockColumns}
-              controls={['request']}
-              onAction={(item) => {
-                setQuantity('');
-                setRequestError('');
-                setRequestData(item);
-              }}
+              renderRows={(items) => <VendorCatalog items={items} onRequest={openRequest} />}
               emptyState={{ title: 'No stock available', description: 'Items will appear once your vendor adds them to the catalog.' }}
             />
           ) : (
@@ -180,7 +223,7 @@ export default function GetAvailableStock() {
       {hasParentVendor && (
         <StockSection
           id="my-requests"
-          title="My requests"
+          title={isPrivileged ? 'Outgoing requests' : 'My requests'}
           description="Check the status of requests you’ve sent."
           icon={FiClipboard}
         >
@@ -188,26 +231,11 @@ export default function GetAvailableStock() {
             endpoint={API_ENDPOINTS.VENDOR_ALL_REQUESTS}
             refresh={refresh}
             columns={requestColumns}
+            renderRows={(requests) => <VendorRequestHistory requests={requests} />}
             emptyState={{
               title: 'No requests yet',
-              description: 'Choose Request next to an item in Available stock to send your first request.',
+              description: 'Your requests and their statuses will appear here.',
             }}
-          />
-        </StockSection>
-      )}
-
-      {isPrivileged && (
-        <StockSection
-          id="responded-stock-requests"
-          title="Responded requests"
-          description="See the requests you’ve accepted or rejected."
-          icon={FiCheckCircle}
-        >
-          <InventoryTable<StockRequest>
-            endpoint={API_ENDPOINTS.GET_RESPONDED_STOCK_REQUESTS}
-            refresh={refresh}
-            columns={requestColumns}
-            emptyState={{ title: 'No responses yet', description: 'Requests you respond to will appear here.' }}
           />
         </StockSection>
       )}
@@ -218,13 +246,13 @@ export default function GetAvailableStock() {
           handler={handleClose}
           size="sm"
           placeholder=""
-          className="workspace-request-dialog"
+          className={isPrivileged ? 'workspace-request-dialog' : 'workspace-request-dialog vendor-request-dialog'}
           aria-labelledby="stock-request-dialog-title"
         >
           <form className="workspace-request-form" onSubmit={sendStockRequest} noValidate>
             <DialogHeader placeholder="" className="workspace-request-heading">
               <h2 id="stock-request-dialog-title">Request stock</h2>
-              <p>{requestData.productName}</p>
+              <p>{!isPrivileged && <FiPackage aria-hidden="true" />}{requestData.productName}</p>
             </DialogHeader>
             <DialogBody placeholder="" className="workspace-request-content">
               <dl className="workspace-request-summary">

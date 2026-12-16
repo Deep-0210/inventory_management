@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { FiAlertCircle, FiArrowRight, FiInbox, FiPackage } from 'react-icons/fi';
 import { getUserRoleLabel } from '../../constants/roles';
 import { getRequest } from '../../Service/Service';
@@ -40,21 +41,24 @@ interface InventoryTableProps<T> {
     onAction?: (row: T, action: TableAction) => void;
     busy?: boolean;
     emptyState?: { title: string; description?: string };
+    renderRows?: (rows: readonly T[]) => ReactNode;
 }
 
 const isNumericColumn = (column: Column) => column === 'productQuantity' || column === 'productPrice';
 
+export function RequestStatus({ value }: { value: string }) {
+    const status = value.toLowerCase();
+    return <span className="workspace-badge" data-status={status}>{status[0]?.toUpperCase()}{status.slice(1)}</span>;
+}
+
 function renderCell(column: Column, value: string) {
-    if (column === 'status' && value) {
-        const status = value.toLowerCase();
-        return <span className="workspace-badge" data-status={status}>{status[0].toUpperCase() + status.slice(1)}</span>;
-    }
+    if (column === 'status' && value) return <RequestStatus value={value} />;
     return column === 'role' && value ? getUserRoleLabel(value) : value;
 }
 
 export default function InventoryTable<T extends { _id: string }>({
     endpoint, refresh, columns, controls = [], onAction, busy = false,
-    emptyState = { title: 'No records to display' },
+    emptyState = { title: 'No records to display' }, renderRows,
 }: InventoryTableProps<T>) {
     const [rows, setRows] = useState<T[]>([]);
     const [loading, setLoading] = useState(true);
@@ -118,6 +122,8 @@ export default function InventoryTable<T extends { _id: string }>({
             </div>
         );
     }
+
+    if (renderRows) return <>{renderRows(rows)}</>;
 
     const stockTable = columns.some(column => column === 'productName');
 

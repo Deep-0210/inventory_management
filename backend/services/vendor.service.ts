@@ -3,7 +3,7 @@ import { RequestedStock } from '../Models/stockRequest.model';
 import { Stock } from '../Models/stock.model';
 import { User } from '../Models/user.model';
 import { canManageVendors } from '../types/user.types';
-import { validateStockQuantity } from '../Validation/ValidateNewStockData';
+import { readCatalogQuantity, validateStockQuantity } from '../Validation/ValidateNewStockData';
 import { SendStockRequest } from '../View/sendStockRequest';
 import { userMail } from './mail.service';
 
@@ -57,8 +57,8 @@ export async function sendStockRequestMailService(input: StockRequestInput) {
     ]);
     if (!parent || !item) return { status: 404, message: 'Stock item not found in the parent catalog' };
 
-    const availableQuantity = Number(item.productQuantity);
-    if (!Number.isSafeInteger(availableQuantity) || quantity > availableQuantity) {
+    const availableQuantity = readCatalogQuantity(item.productQuantity);
+    if (availableQuantity === undefined || quantity > availableQuantity) {
         return { status: 400, message: 'Requested quantity exceeds available stock' };
     }
 

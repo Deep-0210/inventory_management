@@ -5,7 +5,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import * as yup from 'yup';
 import { API_ENDPOINTS } from '../../constants/apiEndpoints';
 import { APP_ROUTES } from '../../constants/routes';
-import { postRequest } from '../../Service/Service';
+import { getRequest, postRequest } from '../../Service/Service';
+import { logInUserAction, useAppDispatch } from '../../Store/Index';
+import type { LogInUserData } from '../../Types/Types';
 import AccountLayout from '../layout/AccountLayout';
 
 const signInSchema = yup.object({
@@ -15,6 +17,7 @@ const signInSchema = yup.object({
 
 export default function LogIn() {
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
   const [showPassword, setShowPassword] = useState(false);
   const form = useFormik({
     initialValues: { userEmail: '', userPassword: '' },
@@ -22,16 +25,21 @@ export default function LogIn() {
     onSubmit: async ({ userEmail, userPassword }, { setStatus }) => {
       setStatus(undefined);
       try {
-        const response = await postRequest<string>(API_ENDPOINTS.LOGIN, {
+        const response = await postRequest(API_ENDPOINTS.LOGIN, {
           email: userEmail.trim(),
           password: userPassword,
         });
-        if (!response.ok || typeof response.data !== 'string' || !response.data) {
+        if (!response.ok) {
           setStatus(response.message || 'Could not sign in. Please try again.');
           return;
         }
 
-        localStorage.setItem('token', response.data);
+        const profile = await getRequest<LogInUserData>(API_ENDPOINTS.CURRENT_USER);
+        if (!profile.ok || !profile.data) {
+          setStatus('Could not load your session. Please try again.');
+          return;
+        }
+        dispatch(logInUserAction.logInUserData(profile.data));
         navigate(APP_ROUTES.REQUEST_STOCK, { replace: true });
       } catch {
         setStatus('Could not reach the sign-in service. Check your connection and try again.');
