@@ -28,7 +28,7 @@
   color: white;
   padding-block: clamp(72px, 8vw, 128px);
   background: linear-gradient(90deg, #08192efc, #08192ecf 42%, #08192e18 95%),
-    url('./Images/inventory-warehouse.jpg') center 46% / cover;
+    url('./Images/inventory-warehouse.webp') center 46% / cover;
 }
 .landing-label {
   display: flex;
@@ -43,7 +43,7 @@
 .landing-label::before { content: ''; width: 32px; height: 2px; background: currentColor; }
 .landing h1 {
   margin-block: 24px;
-  font-size: clamp(2.45rem, 5.15vw, 4.8rem);
+  font-size: clamp(2.25rem, 4.65vw, 4.25rem);
   line-height: 1.07;
   font-weight: 750;
   letter-spacing: -.048em;
@@ -74,7 +74,7 @@
   .landing nav { order: 3; width: 100%; justify-content: center; font-size: .9rem; }
   .landing .theme-toggle span { display: none; }
   .landing section[id], .landing #features { grid-template-columns: 1fr; padding-block: 40px; gap: 28px; scroll-margin-top: 110px; }
-  .landing-hero { background-image: linear-gradient(90deg, #08192ef5, #08192ea8), url('./Images/inventory-warehouse.jpg'); }
+  .landing-hero { background-image: linear-gradient(90deg, #08192ef5, #08192ea8), url('./Images/inventory-warehouse.webp'); }
 }
 @media (max-width: 480px) {
   .landing .account-brand { gap: 6px; }
@@ -82,7 +82,7 @@
   .landing .account-brand-icon { flex-basis: 32px; height: 32px; }
   .landing header .landing-action { padding: 10px 12px; font-size: .9rem; }
   .landing header .landing-action svg { display: none; }
-  .landing h1 { font-size: 9vw; }
+  .landing h1 { font-size: 7.65vw; }
   .landing-label { font-size: .64rem; }
   .landing h1 + p { font-size: 1rem; }
 }

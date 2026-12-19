@@ -306,10 +306,12 @@ See [backend setup](backend/readme.md) for deployment security considerations an
 
 ## Frontend analytics and search
 
-1. Enable Web Analytics in the frontend Vercel project. Production builds load the analytics script through Vercel.
+1. Enable Web Analytics and Speed Insights in the frontend Vercel project before deploying. Production builds load both scripts through Vercel.
 2. In Google Search Console, add the URL-prefix property `https://deep-inventory.vercel.app/` and choose HTML tag verification.
-3. Set `GOOGLE_SITE_VERIFICATION` in Vercel's Production environment to the tag's `content` value only. Keep it set for future builds.
+3. For HTML tag verification, set `GOOGLE_SITE_VERIFICATION` in Vercel's Production environment to the tag's `content` value only. Skip this variable if using the verification file in `frontend/public/`.
 4. Deploy with `npm run build` from `frontend/`. The postbuild script inserts the tag into the homepage when the variable is set.
 5. Verify ownership and submit `sitemap.xml`. The public homepage includes Features, About, and FAQ sections. Sign-in, recovery, and authenticated pages stay out of the sitemap.
 
 If you change domains, update the URLs in `frontend/public/index.html`, `robots.txt`, and `sitemap.xml` together.
+
+When adding a React route, update the page titles in `frontend/src/App.tsx` and the rewrite in `frontend/vercel.json`. Keep private pages in the noindex header rule. Unknown paths should return HTTP 404 with `frontend/public/404.html`.

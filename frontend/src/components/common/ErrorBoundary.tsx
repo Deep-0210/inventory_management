@@ -1,6 +1,5 @@
 import { Component, ErrorInfo, ReactNode } from 'react';
 import { APP_ROUTES } from '../../constants/routes';
-import { Button } from '@material-tailwind/react';
 
 interface Props {
   children: ReactNode;
@@ -50,14 +49,13 @@ export class ErrorBoundary extends Component<Props, State> {
                 {this.state.error.message}
               </pre>
             )}
-            <Button
-              placeholder="returnHome"
-              color="green"
+            <button
+              type="button"
               onClick={this.handleReset}
-              className="px-6 py-2"
+              className="rounded-lg bg-green-800 px-6 py-2 text-white hover:bg-green-700"
             >
               Return to Home
-            </Button>
+            </button>
           </div>
         </div>
       );
