@@ -2,6 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <style>
+      html { background: #0c1525; }
+      .no-script { color: #edf3fc; font: 1rem/1.5 system-ui, sans-serif; max-width: 38rem; margin: 10vh auto; padding: 1.5rem; }
+    </style>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Deep Inventory | Inventory Management Software for Vendors</title>
     <meta name="description" content="Deep Inventory is a vendor inventory management portal for managing product catalogs, inviting vendors, and sending, approving, and tracking stock requests." />
@@ -66,12 +70,13 @@
     </script>
   </head>
   <body>
-    <noscript>Enable JavaScript to sign in to Deep Inventory.</noscript>
-    <div id="root">
-      <main>
+    <noscript>
+      <main class="no-script">
         <h1>Inventory management software for vendors</h1>
         <p>Manage your product catalog, invite vendors, and track stock requests from submission to approval.</p>
+        <p>Enable JavaScript to sign in to Deep Inventory.</p>
       </main>
-    </div>
+    </noscript>
+    <div id="root"></div>
   </body>
 </html>
