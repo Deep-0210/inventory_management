@@ -25,7 +25,7 @@ export const useAuth = () => {
             const response = await postRequest(API_ENDPOINTS.LOGOUT);
             if (response.ok || response.status === 401) {
                 dispatch(logInUserAction.clearLogInUserData());
-                navigate(APP_ROUTES.ROOT, { replace: true });
+                navigate(APP_ROUTES.LOGIN, { replace: true });
                 return;
             }
         } catch {

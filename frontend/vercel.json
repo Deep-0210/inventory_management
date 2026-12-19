@@ -23,7 +23,7 @@
       ]
     },
     {
-      "source": "/:privatePage(add-stock|request-stock|vendor-list|forget-password|forgot-password)",
+      "source": "/:privatePage(login|add-stock|request-stock|vendor-list|forget-password|forgot-password)",
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex" }
       ]
