@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import { Analytics } from '@vercel/analytics/react';
 import { Provider } from 'react-redux';
 import App from './App';
 import store from './Store/Index';
@@ -12,6 +13,7 @@ ReactDOM.createRoot(container).render(
   <React.StrictMode>
     <Provider store={store}>
       <App />
+      {process.env.NODE_ENV === 'production' && <Analytics />}
     </Provider>
   </React.StrictMode>
 );

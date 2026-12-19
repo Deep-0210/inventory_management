@@ -53,7 +53,7 @@ export default function LogIn() {
   return (
     <AccountLayout>
       <h1 className="account-title" id="account-title">Sign in</h1>
-      <p className="account-description">Use the email and password for your vendor account.</p>
+      <p className="account-description">Sign in to Deep Inventory to manage your product catalog and track stock requests.</p>
 
       <form className="account-form" onSubmit={form.handleSubmit} noValidate>
         {typeof form.status === 'string' && <p className="account-error" role="alert">{form.status}</p>}
