@@ -4,6 +4,7 @@ import { BrowserRouter as Router, Route, Routes, Navigate } from 'react-router-d
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
+import LandingPage from './components/LandingPage';
 import LogIn from './components/UserLogIn/UserLogIn';
 import ForgotPassword from './components/ForgotPassword/ForgotPassword';
 
@@ -75,7 +76,7 @@ function AppContent() {
           <Routes>
             {/* Public Routes (redirect to dashboard if already authenticated) */}
             <Route element={<PublicRoute />}>
-              <Route path={APP_ROUTES.ROOT} element={<LogIn />} />
+              <Route path={APP_ROUTES.ROOT} element={<LandingPage />} />
               <Route path={APP_ROUTES.LOGIN} element={<LogIn />} />
               <Route path={APP_ROUTES.FORGOT_PASSWORD} element={<ForgotPassword />} />
               <Route path={APP_ROUTES.FORGOT_PASSWORD_ALIAS} element={<ForgotPassword />} />

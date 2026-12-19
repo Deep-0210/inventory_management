@@ -8,6 +8,7 @@ import { APP_ROUTES } from './constants/routes';
 import App from './App';
 
 beforeEach(() => {
+  window.history.replaceState({}, '', APP_ROUTES.LOGIN);
   jest.spyOn(api, 'getRequest').mockResolvedValue({ ok: false, status: 401, message: 'Signed out' });
 });
 
@@ -16,6 +17,17 @@ afterEach(() => {
   localStorage.clear();
   store.dispatch(logInUserAction.clearLogInUserData());
   window.history.replaceState({}, '', APP_ROUTES.ROOT);
+});
+
+test('offers sign-in from the public homepage', async () => {
+  window.history.replaceState({}, '', APP_ROUTES.ROOT);
+  render(<Provider store={store}><App /></Provider>);
+  const links = await screen.findAllByRole('link', { name: /sign in/i });
+  expect(links).toHaveLength(3);
+  links.forEach(link => expect(link).toHaveAttribute('href', APP_ROUTES.LOGIN));
+  fireEvent.click(links[0]);
+  expect(await screen.findByLabelText('Email address')).toBeInTheDocument();
+  expect(window.location.pathname).toBe(APP_ROUTES.LOGIN);
 });
 
 test('shows one sign-in form and explains the available account roles', async () => {
@@ -65,6 +77,7 @@ test('shows a rejected sign-in inside the form and links to password recovery', 
 
   fireEvent.click(screen.getByRole('link', { name: 'Forgot password?' }));
   expect(await screen.findByRole('heading', { name: 'Reset your password' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /Back to sign in/ })).toHaveAttribute('href', APP_ROUTES.LOGIN);
 });
 
 test('returns an expired session to sign-in when opening a protected link', async () => {
@@ -83,7 +96,7 @@ test('returns an expired session to sign-in when opening a protected link', asyn
 });
 
 test('lets a vendor find stock and send a request with a valid quantity', async () => {
-  window.history.replaceState({}, '', APP_ROUTES.REQUEST_STOCK);
+  window.history.replaceState({}, '', APP_ROUTES.ROOT);
   jest.spyOn(api, 'getRequest').mockImplementation(async (endpoint) => {
     switch (endpoint) {
       case API_ENDPOINTS.CURRENT_USER:
@@ -105,6 +118,7 @@ test('lets a vendor find stock and send a request with a valid quantity', async 
   render(<Provider store={store}><App /></Provider>);
 
   const request = await screen.findByRole('button', { name: 'Request Packing boxes' }, { timeout: 5000 });
+  expect(window.location.pathname).toBe(APP_ROUTES.REQUEST_STOCK);
   expect(screen.getByText('No requests yet')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Switch to light mode' }));
   fireEvent.click(request);

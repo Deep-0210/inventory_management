@@ -7,7 +7,7 @@ export default function ProtectedRoute({ error, onRetry }: { error: string; onRe
     const { isAuthenticated } = useAuth();
 
     if (isAuthenticated) return <Outlet />;
-    if (!error) return <Navigate to={APP_ROUTES.ROOT} state={{ from: location }} replace />;
+    if (!error) return <Navigate to={APP_ROUTES.LOGIN} state={{ from: location }} replace />;
 
     return (
         <main className="min-h-screen grid place-items-center p-6">

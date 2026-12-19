@@ -310,6 +310,6 @@ See [backend setup](backend/readme.md) for deployment security considerations an
 2. In Google Search Console, add the URL-prefix property `https://deep-inventory.vercel.app/` and choose HTML tag verification.
 3. Set `GOOGLE_SITE_VERIFICATION` in Vercel's Production environment to the tag's `content` value only. Keep it set for future builds.
 4. Deploy with `npm run build` from `frontend/`. The postbuild script inserts the tag into the homepage when the variable is set.
-5. Verify ownership and submit `sitemap.xml`. The homepage and login share one canonical URL. Account recovery and authenticated pages stay out of the sitemap.
+5. Verify ownership and submit `sitemap.xml`. The public homepage includes Features, About, and FAQ sections. Sign-in, recovery, and authenticated pages stay out of the sitemap.
 
 If you change domains, update the URLs in `frontend/public/index.html`, `robots.txt`, and `sitemap.xml` together.

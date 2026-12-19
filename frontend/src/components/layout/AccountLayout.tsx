@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useLayoutEffect } from 'react';
 import { FiArrowDown, FiArrowLeft, FiBox, FiGrid, FiShield } from 'react-icons/fi';
 import { Link } from 'react-router-dom';
 import { APP_ROUTES } from '../../constants/routes';
@@ -30,6 +30,10 @@ interface AccountLayoutProps {
 }
 
 export default function AccountLayout({ children, showAccessGuide = true }: AccountLayoutProps) {
+  useLayoutEffect(() => {
+    if (window.scrollY) window.scrollTo(0, 0);
+  }, []);
+
   return (
     <div className="account-page">
       <header className="account-container account-header">
@@ -48,7 +52,7 @@ export default function AccountLayout({ children, showAccessGuide = true }: Acco
               Access guide <FiArrowDown aria-hidden="true" />
             </a>
           ) : (
-            <Link className="account-header-link" to={APP_ROUTES.ROOT}>
+            <Link className="account-header-link" to={APP_ROUTES.LOGIN}>
               <FiArrowLeft aria-hidden="true" /> Back to sign in
             </Link>
           )}

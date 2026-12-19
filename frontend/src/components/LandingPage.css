@@ -1,0 +1,88 @@
+.landing-wrap { width: min(89%, 1160px); margin-inline: auto; }
+.landing header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--theme-page);
+  border-bottom: 1px solid var(--theme-border);
+}
+.landing-bar, .landing footer, .landing nav, .landing footer a, .landing-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.landing-bar { padding-block: 16px; }
+.landing nav { gap: 36px; font-weight: 600; }
+.landing nav a:hover, .landing footer a:hover, .landing summary:hover { color: var(--theme-accent); }
+.landing-action {
+  width: fit-content;
+  padding: 11px 20px;
+  border-radius: 9px;
+  font-weight: 700;
+  background: #ffd097;
+  color: #10243d;
+}
+.landing-action:hover { background: #ffe2bd; }
+.landing-hero {
+  color: white;
+  padding-block: clamp(72px, 8vw, 128px);
+  background: linear-gradient(90deg, #08192efc, #08192ecf 42%, #08192e18 95%),
+    url('./Images/inventory-warehouse.jpg') center 46% / cover;
+}
+.landing-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-transform: uppercase;
+  letter-spacing: .15em;
+  font-size: .76rem;
+  font-weight: 700;
+  color: #ffd097;
+}
+.landing-label::before { content: ''; width: 32px; height: 2px; background: currentColor; }
+.landing h1 {
+  margin-block: 24px;
+  font-size: clamp(2.45rem, 5.15vw, 4.8rem);
+  line-height: 1.07;
+  font-weight: 750;
+  letter-spacing: -.048em;
+}
+.landing h1 span { color: #ffd097; }
+.landing h1 + p { max-width: 480px; font-size: 1.16rem; line-height: 1.6; color: #e1ebf8; }
+.landing-hero .landing-action { margin-top: 32px; padding: 16px 24px; gap: 24px; }
+.landing section[id] {
+  scroll-margin-top: 86px;
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 40px;
+  padding-block: 64px;
+  border-bottom: 1px solid var(--theme-border);
+}
+.landing #features { grid-template-columns: repeat(3, 1fr); }
+.landing article svg { color: var(--theme-accent); font-size: 30px; margin-bottom: 16px; }
+.landing h2 { font-size: 1.8rem; line-height: 1.25; font-weight: 700; letter-spacing: -.025em; }
+.landing article h2 { font-size: 1.28rem; margin-bottom: 10px; }
+.landing section[id] p { color: var(--theme-muted); line-height: 1.75; }
+.landing details + details { border-top: 1px solid var(--theme-border); margin-top: 18px; padding-top: 18px; }
+.landing summary { cursor: pointer; font-weight: 600; }
+.landing details p { margin-top: 10px; }
+.landing details a { text-decoration: underline; }
+.landing footer { padding-block: 32px; }
+@media (max-width: 820px) {
+  .landing-bar { flex-wrap: wrap; padding-block: 10px; }
+  .landing nav { order: 3; width: 100%; justify-content: center; font-size: .9rem; }
+  .landing .theme-toggle span { display: none; }
+  .landing section[id], .landing #features { grid-template-columns: 1fr; padding-block: 40px; gap: 28px; scroll-margin-top: 110px; }
+  .landing-hero { background-image: linear-gradient(90deg, #08192ef5, #08192ea8), url('./Images/inventory-warehouse.jpg'); }
+}
+@media (max-width: 480px) {
+  .landing .account-brand { gap: 6px; }
+  .landing .account-brand strong { font-size: .94rem; }
+  .landing .account-brand-icon { flex-basis: 32px; height: 32px; }
+  .landing header .landing-action { padding: 10px 12px; font-size: .9rem; }
+  .landing header .landing-action svg { display: none; }
+  .landing h1 { font-size: 9vw; }
+  .landing-label { font-size: .64rem; }
+  .landing h1 + p { font-size: 1rem; }
+}

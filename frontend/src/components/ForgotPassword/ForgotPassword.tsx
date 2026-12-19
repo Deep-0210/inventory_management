@@ -90,7 +90,7 @@ export default function ForgotPassword() {
         }
 
         showSuccess('Password updated. You can now sign in.');
-        navigate(APP_ROUTES.ROOT, { replace: true });
+        navigate(APP_ROUTES.LOGIN, { replace: true });
       } catch {
         setError(networkError);
       }
