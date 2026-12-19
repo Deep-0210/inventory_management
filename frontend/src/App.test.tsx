@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import store, { logInUserAction } from './Store/Index';
 import * as api from './Service/Service';
@@ -19,6 +19,21 @@ afterEach(() => {
   window.history.replaceState({}, '', APP_ROUTES.ROOT);
 });
 
+test('shows public content while the session request is pending', () => {
+  window.history.replaceState({}, '', APP_ROUTES.ROOT);
+  jest.spyOn(api, 'getRequest').mockImplementation(() => new Promise(() => {}));
+  render(<Provider store={store}><App /></Provider>);
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/Inventory management software for vendors/i);
+});
+
+test('keeps a missing URL and offers a way home', async () => {
+  window.history.replaceState({}, '', '/missing-link');
+  render(<Provider store={store}><App /></Provider>);
+  expect(await screen.findByRole('heading', { name: /page not found/i })).toBeInTheDocument();
+  expect(window.location.pathname).toBe('/missing-link');
+  expect(screen.getByRole('link', { name: /return/i })).toHaveAttribute('href', APP_ROUTES.ROOT);
+});
+
 test('offers sign-in from the public homepage', async () => {
   window.history.replaceState({}, '', APP_ROUTES.ROOT);
   render(<Provider store={store}><App /></Provider>);
@@ -28,6 +43,7 @@ test('offers sign-in from the public homepage', async () => {
   fireEvent.click(links[0]);
   expect(await screen.findByLabelText('Email address')).toBeInTheDocument();
   expect(window.location.pathname).toBe(APP_ROUTES.LOGIN);
+  await waitFor(() => expect(document.title).toBe('Sign in | Deep Inventory'));
 });
 
 test('shows one sign-in form and explains the available account roles', async () => {

@@ -1,12 +1,11 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import './App.css';
-import { BrowserRouter as Router, Route, Routes, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Link, Route, Routes, useLocation } from 'react-router-dom';
+import { Helmet, HelmetProvider } from 'react-helmet-async';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
 import LandingPage from './components/LandingPage';
-import LogIn from './components/UserLogIn/UserLogIn';
-import ForgotPassword from './components/ForgotPassword/ForgotPassword';
 
 import ErrorBoundary from './components/common/ErrorBoundary';
 import LoadingIndicator from './components/common/LoadingIndicator';
@@ -22,12 +21,26 @@ import { getRequest } from './Service/Service';
 import { logInUserAction, useAppDispatch } from './Store/Index';
 import type { LogInUserData } from './Types/Types';
 
+const LogIn = lazy(() => import('./components/UserLogIn/UserLogIn'));
+const ForgotPassword = lazy(() => import('./components/ForgotPassword/ForgotPassword'));
 const VendorList = lazy(() => import('./components/UserMainPage/VendorList'));
 const AddStock = lazy(() => import('./components/UserMainPage/AddStock'));
 const GetAvailableStock = lazy(() => import('./components/GetAvailableStock/GetAvailableStock'));
 const MainLayout = lazy(() => import('./components/layout/MainLayout'));
 
+const titles: Record<string, string> = {
+  [APP_ROUTES.ROOT]: 'Deep Inventory | Inventory Management Software for Vendors',
+  [APP_ROUTES.LOGIN]: 'Sign in | Deep Inventory',
+  [APP_ROUTES.FORGOT_PASSWORD]: 'Reset password | Deep Inventory',
+  [APP_ROUTES.FORGOT_PASSWORD_ALIAS]: 'Reset password | Deep Inventory',
+  [APP_ROUTES.REQUEST_STOCK]: 'Stock requests | Deep Inventory',
+  [APP_ROUTES.ADD_STOCK]: 'Manage stock | Deep Inventory',
+  [APP_ROUTES.VENDOR_LIST]: 'Vendor accounts | Deep Inventory',
+};
+
 function AppContent() {
+  const { pathname } = useLocation();
+  const page = pathname.toLowerCase().replace(/\/+$/, '') || APP_ROUTES.ROOT;
   const { mode } = useTheme();
   const dispatch = useAppDispatch();
   const [checkingSession, setCheckingSession] = useState(true);
@@ -71,7 +84,10 @@ function AppContent() {
 
   return (
     <ErrorBoundary>
-      {checkingSession ? <LoadingIndicator label="Loading your account" fullPage /> : <Router>
+      <Helmet><title>{titles[page] ?? 'Page not found | Deep Inventory'}</title></Helmet>
+      {checkingSession && page !== APP_ROUTES.ROOT ? (
+        <LoadingIndicator label="Loading your account" fullPage />
+      ) : (
         <Suspense fallback={<LoadingIndicator label="Loading page" fullPage />}>
           <Routes>
             {/* Public Routes (redirect to dashboard if already authenticated) */}
@@ -106,16 +122,24 @@ function AppContent() {
               </Route>
             </Route>
 
-            {/* Fallback route to prevent broken/blank navigation */}
-            <Route path="*" element={<Navigate to={APP_ROUTES.ROOT} replace />} />
+            <Route path="*" element={
+              <main className="grid min-h-screen place-content-center gap-5 text-center">
+                <h1 className="text-3xl font-bold">404 — Page not found</h1>
+                <Link className="underline" to={APP_ROUTES.ROOT}>Return to Deep Inventory</Link>
+              </main>
+            } />
           </Routes>
         </Suspense>
-      </Router>}
+      )}
       <ToastContainer limit={3} theme={mode} />
     </ErrorBoundary>
   );
 }
 
 export default function App() {
-  return <ThemeProvider><AppContent /></ThemeProvider>;
+  return (
+    <HelmetProvider>
+      <ThemeProvider><Router><AppContent /></Router></ThemeProvider>
+    </HelmetProvider>
+  );
 }

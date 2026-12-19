@@ -1,7 +1,9 @@
-import { Link } from 'react-router-dom';
+import { useLayoutEffect, useRef } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { FiArrowRight, FiBox, FiLayers, FiRepeat, FiUsers } from 'react-icons/fi';
 import { APP_ROUTES } from '../constants/routes';
 import ThemeToggle from './common/ThemeToggle';
+import './layout/AccountLayout.css';
 import './LandingPage.css';
 
 const features = [
@@ -11,6 +13,17 @@ const features = [
 ];
 
 export default function LandingPage() {
+  const { hash } = useLocation();
+  const featuresRef = useRef<HTMLElement>(null);
+  const aboutRef = useRef<HTMLElement>(null);
+  const faqRef = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    // A direct link can arrive before React has mounted its target.
+    const sections = new Map([['#features', featuresRef], ['#about', aboutRef], ['#faq', faqRef]]);
+    sections.get(hash)?.current?.scrollIntoView();
+  }, [hash]);
+
   return (
     <div className="account-page landing">
       <header>
@@ -33,14 +46,14 @@ export default function LandingPage() {
       <main>
         <section className="landing-hero">
           <div className="landing-wrap">
-            <p className="landing-label">Vendor inventory management</p>
-            <h1>Know what’s in stock.<br /><span>See what’s next.</span></h1>
-            <p>Share your catalog with vendors, review stock requests, and see which orders still need a decision.</p>
+            <p className="landing-label">For vendors and suppliers</p>
+            <h1>Inventory management<br /> <span>software for vendors</span></h1>
+            <p>Know what’s in stock. See what’s next. Share your catalog, request supplies, and track approvals in one place.</p>
             <Link className="landing-action" to={APP_ROUTES.LOGIN}>Sign in to dashboard <FiArrowRight aria-hidden="true" /></Link>
           </div>
         </section>
         <div className="landing-wrap">
-          <section id="features" aria-label="Features">
+          <section id="features" ref={featuresRef} aria-label="Features">
             {features.map(({ icon: Icon, title, text }) => (
               <article key={title}>
                 <Icon aria-hidden="true" />
@@ -49,11 +62,11 @@ export default function LandingPage() {
               </article>
             ))}
           </section>
-          <section id="about">
+          <section id="about" ref={aboutRef}>
             <h2>About Deep Inventory</h2>
             <p>Deep Inventory connects suppliers with the vendors they serve. Suppliers maintain a shared catalog. Each vendor can check availability, request a quantity, and see the decision in their own account.</p>
           </section>
-          <section id="faq">
+          <section id="faq" ref={faqRef}>
             <h2>Frequently asked questions</h2>
             <div>
               <details>

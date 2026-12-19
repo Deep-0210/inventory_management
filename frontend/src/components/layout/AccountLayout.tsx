@@ -3,7 +3,7 @@ import { FiArrowDown, FiArrowLeft, FiBox, FiGrid, FiShield } from 'react-icons/f
 import { Link } from 'react-router-dom';
 import { APP_ROUTES } from '../../constants/routes';
 import ThemeToggle from '../common/ThemeToggle';
-import warehouse from '../Images/inventory-warehouse.jpg';
+import warehouse from '../Images/inventory-warehouse.webp';
 import './AccountLayout.css';
 
 const roles = [
